@@ -1,0 +1,70 @@
+:: Event_RoommateRingLight
+/* DRAFT — first pass, rewrite freely */
+<h3>The Ring Light</h3>
+<p>You get home early and your roommate is standing in your doorway, holding the folded tripod like it's evidence. <em>"Okay, so either you're a beauty influencer now, or…?"</em></p>
+<ul class="choices">
+	<li><<link "Tell her the truth" "EventRouter">>
+		<<set $network.roommateKnows = true>>
+		<<if $network.roommateTrust >= 50>>
+			<<set $network.roommateTrust = Math.min(100, $network.roommateTrust + 15)>>
+			<<run setup.updateStat("mentalHealth", 10)>>
+			<<run $history.weeklyLog.push("Told your roommate everything. She's got your back (+15 Roommate Trust).")>>
+		<<else>>
+			<<set $network.roommateTrust = Math.max(0, $network.roommateTrust - 15)>>
+			<<run setup.updateStat("opsec", -8)>>
+			<<run $history.weeklyLog.push("Told your roommate. It did not go well (-8 OpSec).")>>
+		<</if>>
+	<</link>> <span class="hint">[Outcome depends on Roommate Trust ($network.roommateTrust%)]</span></li>
+	<li><<link "\"Makeup tutorials. Very niche. Please don't watch them.\"" "EventRouter">>
+		<<set $network.roommateTrust = Math.max(0, $network.roommateTrust - 5)>>
+		<<run $history.weeklyLog.push("Covered the ring light with a makeup-tutorial story (-5 Roommate Trust).")>>
+	<</link>> <span class="hint">[Keep the secret, -5 Roommate Trust]</span></li>
+</ul>
+
+:: Event_EditingMirrorFatigue
+/* DRAFT — first pass, rewrite freely */
+<h3>Mirror Fatigue</h3>
+<p>It's 1 AM and you've spent forty minutes on one photo—smoothing, slimming, nudging a shadow. You zoom out and don't recognize the girl in the frame. You glance at the dark laptop screen and aren't sure you recognize that one either.</p>
+<ul class="choices">
+	<li><<link "Close the laptop. Post it unedited tomorrow—or not at all." "EventRouter">>
+		<<run setup.updateStat("selfPerception", 8)>>
+		<<run $history.weeklyLog.push("Stepped back from the editing spiral (+8 Self-Perception).")>>
+	<</link>> <span class="hint">[+8 Self-Perception]</span></li>
+	<li><<link "Keep going. The algorithm rewards polish." "EventRouter">>
+		<<run setup.updateStat("selfPerception", -6)>>
+		<<if $paths.subscription.active>><<set $paths.subscription.subs += 4>><</if>>
+		<<run $history.weeklyLog.push("Kept editing until 3 AM (-6 Self-Perception).")>>
+	<</link>> <span class="hint">[-6 Self-Perception, a few more subs]</span></li>
+</ul>
+
+:: Event_GenericCampusCoffee
+/* DRAFT — fallback scene */
+<h3>Coffee Math</h3>
+<p>The campus café line wraps around the pillar. A friend from orientation waves you over: <em>"Come with us to brunch Saturday? It's like forty bucks a person, but it's Sloane's birthday."</em></p>
+<ul class="choices">
+	<li><<link "Go. You deserve one normal Saturday." "EventRouter">>
+		<<run setup.payUpkeep(40, true)>>
+		<<run setup.updateStat("mentalHealth", 8)>>
+		<<run $history.weeklyLog.push("Birthday brunch with friends (-$40, +8 Mental Health).")>>
+	<</link>> <span class="hint">[-$40, +8 Mental Health]</span></li>
+	<li><<link "\"Can't, I've got a thing.\" (You always have a thing.)" "EventRouter">>
+		<<run setup.updateStat("mentalHealth", -3)>>
+		<<run $history.weeklyLog.push("Skipped brunch to save money (-3 Mental Health).")>>
+	<</link>> <span class="hint">[Save money, -3 Mental Health]</span></li>
+</ul>
+
+:: Event_GenericQuietStudy
+/* DRAFT — fallback scene */
+<h3>A Quiet Night</h3>
+<p>No bookings, no DMs, no deadlines tonight. The library's fourth floor is nearly empty, the radiator ticking. For a few hours you're just a student again.</p>
+<ul class="choices">
+	<li><<link "Get ahead on reading" "EventRouter">>
+		<<run setup.updateStat("gpa", 0.03)>>
+		<<run $history.weeklyLog.push("A quiet library night put you ahead on reading (+0.03 GPA).")>>
+	<</link>> <span class="hint">[+0.03 GPA]</span></li>
+	<li><<link "Call home, then sleep ten hours" "EventRouter">>
+		<<run setup.updateStat("energy", 10)>>
+		<<run setup.updateStat("mentalHealth", 5)>>
+		<<run $history.weeklyLog.push("Called home and slept in (+10 Energy, +5 Mental Health).")>>
+	<</link>> <span class="hint">[+10 Energy, +5 Mental Health]</span></li>
+</ul>

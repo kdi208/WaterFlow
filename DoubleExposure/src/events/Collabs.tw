@@ -1,0 +1,40 @@
+:: Event_RunScheduledCollab
+<<set _collab = setup.getCollaborator($network.pendingCollabId)>>
+<<set $network.pendingCollabId = null>>
+<h3>Collab Session with _collab.name</h3>
+<p>You meet _collab.name at the downtown loft. You’ve spent the morning prepping—hair, nails, and lighting checks—ready to knock out a high-yield set.</p>
+
+/* Sloppy OpSec leaks regardless of how the shoot goes */
+<<if _collab.opsecHygiene < 60>>
+	<<run setup.updateStat("opsec", -12)>>
+	<<run $history.weeklyLog.push(_collab.name + " posted uncropped behind-the-scenes footage (-12 OpSec).")>>
+<</if>>
+
+<<if _collab.boundaryRespect < 60>>
+	<p class="warn">Halfway through the shoot, _collab.name pushes the agreed shot list: <em>"Come on, let's film something edgier—my followers tip triple when we push past implied."</em></p>
+	<ul class="choices">
+		<li><<link "Hold your hard boundary & pack up early" "EventRouter">>
+			<<set _payout = Math.round(150 + (_collab.clout * 2))>>
+			<<run setup.earnToBank(_payout)>>
+			<<run setup.updateStat("boundaryIntegrity", 5)>>
+			<<set _collab.trust = Math.clamp(_collab.trust - 10, 0, 100)>>
+			<<run $history.weeklyLog.push("Held your line with " + _collab.name + " and left early (+" + setup.money(_payout) + ", +5 Boundary Integrity).")>>
+		<</link>> <span class="hint">[+Boundary Integrity, modest payout]</span></li>
+		<li><<link "Give in to salvage the collab & boost sales" "EventRouter">>
+			<<set _payout = Math.round(320 + (_collab.clout * 4))>>
+			<<run setup.earnToBank(_payout)>>
+			<<run setup.updateStat("boundaryIntegrity", -15)>>
+			<<run setup.updateStat("selfPerception", -8)>>
+			<<run $history.weeklyLog.push("Went past your limits for " + _collab.name + " (+" + setup.money(_payout) + ", -15 Boundary Integrity).")>>
+		<</link>> <span class="hint">[-15 Boundary Integrity, Big Payout]</span></li>
+	</ul>
+<<else>>
+	<p>The shoot runs like clockwork. _collab.name respects every single limit on your consent checklist and double-checks that no street signs or identifying marks appear in frame.</p>
+	<<set _payout = Math.round(250 + (_collab.clout * 3.5))>>
+	<<run setup.earnToBank(_payout)>>
+	<<if $paths.subscription.active>><<set $paths.subscription.subs += Math.round(_collab.clout * 0.25)>><</if>>
+	<<set _collab.trust = Math.min(100, _collab.trust + 10)>>
+	<<run $history.weeklyLog.push("Great collab with " + _collab.name + " (+" + setup.money(_payout) + ").")>>
+	<p class="ok">Earned +<<= setup.money(_payout)>> to Bank, gained new promo traffic, and built trust with _collab.name!</p>
+	[[Continue|EventRouter]]
+<</if>>

@@ -1,0 +1,29 @@
+:: Event_ClassmateMoment
+/* DRAFT — touch fatigue bleeding into personal life */
+<h3>After Class</h3>
+<p>Jordan from your stats section walks you to the bus stop again. It's the third time this week, and you both know it isn't about the bus. At the corner, they lean in for a kiss.</p>
+<p>And you flinch. Not a big one. Just a half-second where your body clocks in for work before your brain catches up.</p>
+<ul class="choices">
+	<li><<link "Laugh it off, kiss them properly, and say yes to Friday" "EventRouter">>
+		<<set $personal.romance = 1>>
+		<<run setup.updateStat("mentalHealth", 6)>>
+		<<run setup.updateStat("touchFatigue", -5)>>
+		<<run $history.weeklyLog.push("Said yes to a real date with Jordan (+6 Mental Health).")>>
+	<</link>> <span class="hint">[Start a campus romance — a life outside the work]</span></li>
+	<li><<link "Step back. \"Sorry—it's not you. I'm just… a lot right now.\"" "EventRouter">>
+		<<run setup.updateStat("mentalHealth", -4)>>
+		<<run $history.weeklyLog.push("Pulled away from Jordan. Work is leaking into everything (-4 Mental Health).")>>
+	<</link>> <span class="hint">[Keep your life compartmentalized]</span></li>
+</ul>
+
+:: Event_NightForYourself
+/* DRAFT — non-performative intimacy; fade-level at every heat setting */
+<h3>A Night That's Just Yours</h3>
+<p>No camera. No clock. No one to perform for. You light the candle you bought for a shoot and never used, put on the playlist you'd never let a client hear, and spend the evening remembering what your body feels like when nobody's buying anything.</p>
+<p>It's the best night of sleep you've had in weeks.</p>
+<<link "Continue" "EventRouter">>
+	<<run setup.updateStat("touchFatigue", -15)>>
+	<<run setup.updateStat("selfPerception", 6)>>
+	<<run setup.updateStat("mentalHealth", 5)>>
+	<<run $history.weeklyLog.push("A quiet night just for yourself (-15 Touch Fatigue, +6 Self-Perception).")>>
+<</link>>

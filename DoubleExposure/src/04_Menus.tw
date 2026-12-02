@@ -1,0 +1,101 @@
+:: BodyCareMenu [nobr]
+<h2>Body, Salon & Private Clinic</h2>
+<p>Bank: <strong><<= setup.money($finances.bank)>></strong> | Cash Stash: <strong><<= setup.money($finances.cashStash)>></strong>
+<span class="subtext">(Salons & private clinics take your Cash Stash first—leaving zero bank trail.)</span></p>
+<<flash>>
+<p class="subtext">Hair: $body.hair.method ($body.hair.status) · Laser: $body.hair.laserSessions/<<= setup.laserSessionsNeeded()>> · Nails: $body.nails.style ·
+Last STI panel: <<if $body.stiPanelDays > 100>>never<<else>>$body.stiPanelDays days ago<</if>></p>
+<<for _sec range setup.BODY_SECTIONS>>
+	<h3>_sec.title</h3>
+	<<serviceList "BODY_SERVICES" _sec.key "BodyCareMenu">>
+<</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>
+
+:: BankingAndGearMenu [nobr]
+<h2>Finances, Taxes & Gear Shop</h2>
+<p><strong>Bank:</strong> <<= setup.money($finances.bank)>> |
+<strong>Cash Stash:</strong> <<= setup.money($finances.cashStash)>> |
+<strong>Goal:</strong> <<= setup.money(setup.getTotalMoney())>> / <<= setup.money($player.goalAmount)>></p>
+<p class="subtext">Monthly Rent: <<= setup.money($finances.rentMonthly)>> | Lifestyle: <<= setup.money($finances.lifestyleBaseline)>>/mo |
+YTD Reported Income: <<= setup.money($finances.taxableIncomeYTD)>> | <strong>Taxes Owed: <<= setup.money(setup.taxesDue())>></strong><<if $finances.overdueTaxes > 0>> <span class="danger">(<<= setup.money($finances.overdueTaxes)>> overdue)</span><</if>> | Unreported cash: <<= setup.money($finances.unreportedCash)>></p>
+<<flash>>
+<<for _sec range setup.BANK_SECTIONS>>
+	<h3>_sec.title</h3>
+	<<if _sec.note>><p class="subtext">_sec.note</p><</if>>
+	<<serviceList "BANK_SERVICES" _sec.key "BankingAndGearMenu">>
+<</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>
+
+:: NetworkAndCollabs [nobr]
+<h2>Whisper Network & Collaborators</h2>
+<p><strong>Roommate Trust:</strong> $network.roommateTrust% (<<= $network.roommateKnows ? "knows your secret" : "doesn't know">>) |
+<strong>Veteran Mentor:</strong> <<if $network.mentorUnlocked>>Trust $network.mentorTrust%<<else>>Not yet met<</if>></p>
+<<flash>>
+<h3>Veteran Mentor</h3>
+<<if $network.mentorUnlocked>>
+	<p><strong><<= setup.MENTOR_NAME>></strong> — trust $network.mentorTrust% <span class="hint">(30: studio referral · 45: dungeon referral · 65: vouches for escorting)</span></p>
+	<<if $network.mentorLastCoffee === $calendar.week>><p class="subtext">You already met this week.</p>
+	<<else>><<button `"Coffee with " + setup.MENTOR_NAME + " (-10 Energy, -$25, +8 trust)"` "NetworkAndCollabs">><<run setup.coffeeWithMentor()>><</button>><</if>>
+<<else>>
+	<p class="subtext">No mentor yet. Veterans hang out in private worker forums, and they don't answer nobodies.</p>
+	<<button "Reach out on the worker forums (-10 Energy; needs 20+ rep)" "NetworkAndCollabs">><<run setup.meetMentorViaForums()>><</button>>
+<</if>>
+<<if $network.pendingCollabId>><p class="ok">Booked this week: <<= setup.getCollaborator($network.pendingCollabId).name>></p><</if>>
+<h3>Contacts & Co-Stars</h3>
+<<for _c range $network.collaborators>><<capture _c>>
+	<div class="collab-card">
+		<strong>_c.name</strong> (_c.role) — Trust: _c.trust%
+		<<if _c.blacklisted>> <span class="danger">[BLACKLISTED]</span><</if>><br>
+		<<if _c.vetted>>
+			<span class="ok">Clout _c.clout · Reliability _c.reliability · OpSec Hygiene _c.opsecHygiene · Boundary Respect _c.boundaryRespect</span>
+		<<else>>
+			<span class="subtext">Unvetted — traits hidden. Check creator whisper networks before booking!</span>
+		<</if>>
+		<br>
+		<<if !_c.vetted && !_c.blacklisted>>
+			<<button "Run Whisper Network Check (-10 Energy)" "NetworkAndCollabs">><<run setup.vetCollaborator(_c.id)>><</button>>
+		<</if>>
+		<<if !_c.blacklisted && !$network.pendingCollabId>>
+			<<button `"Book Collab Shoot This Week (-" + setup.money(setup.COLLAB_FEE) + " Airbnb/Fee)"` "NetworkAndCollabs">><<run setup.bookCollab(_c.id)>><</button>>
+		<</if>>
+	</div>
+<</capture>><</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>
+
+:: ExplorePaths [nobr]
+<h2>Career Paths</h2>
+<p>Tier 1 paths are open to anyone. Higher tiers need a <strong>contact</strong>, a <strong>mentor</strong>, or getting <strong>poached</strong> when you look the part. Your Visual Polish right now: <strong><<= setup.getVisualPolish()>></strong> <span class="hint">(readiness, grooming, nails, styling; never your measurements)</span></p>
+<<flash>>
+<<for _tier range [1, 2, 3]>>
+	<h3><<= setup.TIER_LABELS[_tier]>></h3>
+	<ul class="service-list">
+	<<for _key, _meta range setup.pathData>><<if setup.PATH_TIERS[_key] === _tier>><<capture _key _meta>>
+		<li class="path-card">
+			<strong>_meta.name</strong> <span class="hint">(~<<= setup.money(_meta.basePerBlock)>>/block, paid via _meta.payout<<if _meta.minGear>>, needs <<= setup.GEAR_LABELS[_meta.minGear]>><</if>><<if _meta.softGear>>, weak without <<= setup.GEAR_LABELS[_meta.softGear]>><</if>><<if _meta.needsSTI>>, needs STI panel<</if>>)</span><br>
+			<<if $paths[_key].active>>
+				<<if $player.activePath === _key>><span class="ok">Active hustle</span>
+				<<else>><span class="ok">Unlocked</span> <<button "Set Active" "WeeklyPlanner">><<set $player.activePath = _key>><</button>><</if>>
+				<<if _key === "dancing">> <span class="subtext">(<<= $paths.dancing.clubTier>> club)</span><</if>>
+			<<elseif setup.isUnlockable(_key)>>
+				<<button "Start This Path" "WeeklyPlanner">><<run setup.unlockPath(_key)>><<set $player.activePath = _key>><</button>>
+			<<else>>
+				<span class="warn">Locked</span>
+				<<for _r range setup.PATH_ROUTES[_key].routes>><<capture _r>>
+					<<set _rv = setup.routeView(_r)>>
+					<div class="route">
+						<<if _rv.ready>><<button _rv.label "ExplorePaths">><<run setup.takeRoute(_rv.id)>><</button>><<else>><span class="subtext">_rv.label</span><</if>><br>
+						<<for _q range _rv.reqs>><span @class="_q.ok ? 'ok req' : 'req'"><<= _q.ok ? "✓" : "✗">> _q.text</span> <</for>>
+					</div>
+				<</capture>><</for>>
+				<<if setup.PATH_ROUTES[_key].poach>><div class="hint">_meta.name: <<= setup.PATH_ROUTES[_key].poach>></div><</if>>
+			<</if>>
+			<<if setup.PATH_ROUTES[_key] && setup.PATH_ROUTES[_key].upgrade && $paths[_key].active && $paths[_key].clubTier === "local">>
+				<<set _uv = setup.routeView(setup.PATH_ROUTES[_key].upgrade)>>
+				<div class="route"><<if _uv.ready>><<button _uv.label "ExplorePaths">><<run setup.takeRoute(_uv.id)>><</button>><<else>><span class="subtext">Upgrade: _uv.label</span><</if>><br>
+				<<for _q range _uv.reqs>><span @class="_q.ok ? 'ok req' : 'req'"><<= _q.ok ? "✓" : "✗">> _q.text</span> <</for>></div>
+			<</if>>
+		</li>
+	<</capture>><</if>><</for>>
+	</ul>
+<</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>

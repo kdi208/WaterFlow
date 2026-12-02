@@ -1,0 +1,167 @@
+:: StoryInit
+/* =====================================================================
+   SYSTEM 1 — DATA SCHEMA
+   Dynamic player state lives in $variables (saved with the game).
+   Static rules, tables and helpers live on `setup` (see src/js/).
+   ===================================================================== */
+
+/* --- 1. PLAYER IDENTITY & GOALS --- */
+<<set $player = {
+	name: "Maya",
+	persona: "Mila",
+	age: 21,               /* Hard floor: setup.MIN_AGE (18) — enforced by setup.validateState() */
+	major: "business",     /* "arts", "business", "prelaw" */
+	activePath: null,      /* Key into $paths — the week's Primary Hustle */
+	goalType: "debt",      /* "debt", "relocate", "income" */
+	goalAmount: 15000,
+	boundaries: {
+		noFace: true,
+		impliedOnly: true,
+		soloOnly: true,
+		noIRL: true,
+		noFullService: true
+	},
+	motivation: {
+		empowered: 0,
+		desperate: 0
+	}
+}>>
+
+/* --- 2. CORE LIFE & BODY STATS (0–100 unless noted) --- */
+<<set $stats = {
+	gpa: 3.5,              /* 0.0 to 4.0 */
+	energy: 80,
+	mentalHealth: 75,
+	opsec: 95,             /* Capped by setup.getOpSecCap(). Hits 0 = Outed Event */
+	boundaryIntegrity: 100,
+	readiness: 80,         /* Physical Readiness (skin, rest, grooming) */
+	selfPerception: 70,    /* Body confidence & mirror resilience */
+	stamina: 50,           /* Athletic endurance (pole, static holds, heels) */
+	dependency: 0,         /* Hidden counter for substance/coping habits */
+	touchFatigue: 0        /* Builds with in-person/marathon work; numbs personal intimacy */
+}>>
+
+/* --- 3. FINANCES, TAXES & LIFESTYLE CREEP --- */
+<<set $finances = {
+	bank: 320,             /* Digital account (pays tuition/online rent) */
+	cashStash: 40,         /* Physical cash (from dancing/escorting) */
+	rentMonthly: 850,
+	lifestyleBaseline: 300,/* Extra monthly spending (grows with Lifestyle Creep) */
+	taxableIncomeYTD: 0,   /* 1099 income tracked for Taxes & FAFSA */
+	rentArrears: 0,        /* Unpaid rent carried into the next month */
+	taxesOwed: 0,          /* This quarter's estimated tax */
+	overdueTaxes: 0,       /* Unpaid from closed quarters: penalties, levies, 50% garnishment */
+	unreportedCash: 0,     /* Cash income never deposited cleanly — triggers lifestyle audits */
+	fafsaAidActive: true,  /* Threatened if taxableIncomeYTD gets too high */
+	backlogCount: 0        /* Pre-shot photo/video sets for sick/recovery weeks */
+}>>
+
+/* --- 4. BODY, GROOMING & MODIFICATION TIMERS --- */
+<<set $body = {
+	brand: "natural",      /* "natural", "girlNextDoor", "highGlam", "alt", "luxury", "domme" */
+	frame: Object.assign({ preset: "canon" }, clone(setup.FRAME_PRESETS.canon.measurements)), /* Comp card (see BodyFrame.js) */
+	skinTone: "light",     /* "light", "olive", "brown", "deep" — affects laser sessions/cost */
+	hairColor: "darkBrown",/* "darkBrown", "black", "blonde", "red" (body hair) */
+	anatomyTag: "innie",   /* Comp card detail for prose; never mechanical */
+	hair: {
+		method: "shaving", /* "shaving", "waxing", "laser", "natural" */
+		status: "smooth",  /* "smooth", "stubble", "natural" */
+		regrowthDays: 0,   /* Ticks down after waxing */
+		laserSessions: 0   /* Hits setup.laserSessionsNeeded() (6–9) = permanently smooth */
+	},
+	nails: {
+		style: "natural",  /* "natural", "gel", "acrylic" */
+		daysLeft: 0        /* Refill timer; acrylics give lab/typing debuffs */
+	},
+	intimate: {
+		bleached: false,
+		maintenanceDays: 0,
+		healingCooldown: 0 /* >0 blocks tight wardrobe/explicit shoots */
+	},
+	diet: "balanced",      /* "balanced", "overeating", "restricting" */
+	bloated: false,
+	cycleWeek: 1,          /* 1-4; Week 4 = Period week (-Readiness, cramps) */
+	stiPanelDays: 999,     /* Must be <= 14 for Studio/Collab/Safe Escorting */
+	mods: {
+		tattoos: 0,        /* Each adds Alt appeal, lowers max OpSec */
+		piercings: 0,
+		fillersDays: 0,    /* Refill timer */
+		fillerBruising: 0, /* 1-3 days off-camera after procedure */
+		implants: false,
+		recoveryWeeks: 0   /* 2-4 weeks post-op; blocks physical work/heavy labs */
+	},
+	gear: {
+		wigOwned: false,
+		burnerPhone: false,
+		ringLight: false,
+		dmcaService: false,
+		pleaserHeels: false,
+		latexWardrobe: false
+	}
+}>>
+
+/* --- 5. CAREER PATHS (Unlocked & Tier/Rep 0–100) --- */
+<<set $paths = {
+	fineArt:      { active: false, rep: 0 },
+	glamour:      { active: false, rep: 0 },
+	subscription: { active: false, rep: 0, subs: 0, shadowbanned: false },
+	studioCam:    { active: false, rep: 0 },
+	dancing:      { active: false, rep: 0, clubTier: "local", invited: false, waivedFirstFee: false }, /* "local" vs "upscale" */
+	escorting:    { active: false, rep: 0, regulars: 0 },
+	sugar:        { active: false, rep: 0, allowance: 0, activePartner: false, searchProgress: 0, weeksActive: 0 },
+	fetishAudio:  { active: false, rep: 0 },
+	proDomme:     { active: false, rep: 0 },
+	bottlePromo:  { active: false, rep: 0 }
+}>>
+
+/* --- 6. CALENDAR & SEASONAL STATE --- */
+<<set $calendar = {
+	week: 1,               /* 1–15 Fall, 16–17 Winter Break, 18–33 Spring */
+	semester: "Fall",
+	seasonTag: "normal"    /* "midterms", "halloween", "finals", "noSpendJan", "springBreak", ... */
+}>>
+<<run setup.syncCalendar()>>
+
+/* --- 7. SOCIAL NETWORK & COLLABORATORS --- */
+<<set $network = {
+	roommateTrust: 50,
+	roommateKnows: false,
+	mentorUnlocked: false,
+	mentorTrust: 0,
+	mentorLastCoffee: null,
+	collaborators: [],     /* Populated via setup.addCollaborator(...) */
+	pendingCollabId: null  /* Set by the Network menu; plays as this week's first scene */
+}>>
+<<run setup.seedNetwork()>>
+
+/* --- 8. EVENT TRACKING & LOGS --- */
+<<set $history = {
+	seenEvents: [],        /* IDs of one-off Storylets so they don't repeat */
+	weeklyLog: [],         /* Summary bullet points shown every Sunday night */
+	opsecMark: 95,         /* OpSec at the start of the week (rumor clock) */
+	endedWeek: 0,
+	hitZero: false,        /* Mental Health touched 0 this week (Breaking Point clock) */          /* Guards setup.endOfWeek() against double runs */
+	endReport: null
+}>>
+
+/* --- DANGER CLOCKS (see ClocksAndSpirals.js) --- */
+<<set $clocks = { breaking: 0, rumor: 0, irs: 0, landlord: 0 }>>
+
+/* --- 9. PERSONAL LIFE (kept separate from work) --- */
+<<set $personal = {
+	romance: 0,            /* 0 none, 1 dating Jordan */
+	partnerKnows: false
+}>>
+
+/* --- 10. WEEKLY LOOP & UI STATE --- */
+<<set $scene = null>>       /* Active 3-beat intimate session (see IntimacyAndScenes.js) */
+<<set $draftPlan = null>>   /* The Monday plan being edited (survives trips to the menus) */
+<<set $currentPlan = null>> /* The locked plan for the week in progress */
+<<set $eventQueue = []>>    /* Storylet passages still to play this week */
+<<set $ui = { flash: null }>>
+<<set $hudTab = "life">>
+
+/* Toggle true during playtesting — or open the game with ?debug at the end of the URL */
+<<set $debugMode = location.search.includes("debug")>>
+
+<<run setup.validateState()>>

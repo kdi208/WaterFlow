@@ -1,0 +1,78 @@
+:: Event_MidtermVsMoney
+/* DRAFT — first pass, rewrite freely */
+<h3>Midterm vs. Money</h3>
+<p>Thursday, 9:40 PM. Your econ midterm is at 8 AM. Your phone lights up: a last-minute booking, double your usual rate, tonight only.</p>
+<p>You've studied $currentPlan.study blocks this week. It isn't enough, and you both know it.</p>
+<ul class="choices">
+	<li><<link "Take the booking. Rent is rent." "EventRouter">>
+		<<set _bonus = 250>>
+		<<run setup.earnCash(_bonus)>>
+		<<run setup.updateStat("gpa", -0.15)>>
+		<<run setup.updateStat("energy", -15)>>
+		<<run $history.weeklyLog.push("Took the midterm-eve booking (+$250 cash, -0.15 GPA).")>>
+	<</link>> <span class="hint">[+$250 Cash, -0.15 GPA, -15 Energy]</span></li>
+	<li><<link "Silence the phone. Flashcards until 2 AM." "EventRouter">>
+		<<run setup.updateStat("gpa", 0.08)>>
+		<<run setup.updateStat("mentalHealth", -5)>>
+		<<run $history.weeklyLog.push("Turned down easy money to cram for midterms (+0.08 GPA).")>>
+	<</link>> <span class="hint">[+0.08 GPA, -5 Mental Health]</span></li>
+</ul>
+
+:: Event_DancingSlowTuesday
+/* DRAFT — first pass, rewrite freely */
+<h3>Slow Tuesday</h3>
+<p>Eleven dancers, four customers, and a DJ playing the same playlist for the third time. The house mom taps her clipboard: tip-out is due whether you make money or not.</p>
+<p>A regular at the rail waves you over. He's harmless, mostly. He wants to "just talk" for an hour—at half your rate.</p>
+<ul class="choices">
+	<li><<link "Take the discounted hour. Something beats nothing." "EventRouter">>
+		<<run setup.earnCash(120)>>
+		<<run setup.updateStat("boundaryIntegrity", -3)>>
+		<<run $history.weeklyLog.push("Slow night at the club: took a discounted hour (+$120 cash).")>>
+	<</link>> <span class="hint">[+$120 Cash, -3 Boundary Integrity]</span></li>
+	<li><<link "Hold your rate, work the floor, practice spins on the empty stage" "EventRouter">>
+		<<run setup.updateStat("stamina", 4)>>
+		<<set $paths.dancing.rep = Math.min(100, $paths.dancing.rep + 2)>>
+		<<run $history.weeklyLog.push("Held your rate on a dead night and drilled on stage (+4 Stamina, +2 Rep).")>>
+	<</link>> <span class="hint">[+Stamina, +Rep, no cash]</span></li>
+</ul>
+
+:: Event_EscortRedFlag
+/* DRAFT — first pass, rewrite freely */
+<h3>Red Flag</h3>
+<p>The new client checked out on paper: real name, a reference from a provider you trust, deposit paid. But in the hotel lobby he wants to change the plan—a different room, a friend "who might stop by."</p>
+<<if $body.gear.burnerPhone>><p class="subtext">Your burner already sent your safety buddy the room number and check-in time.</p><</if>>
+<ul class="choices">
+	<li><<link "Walk out. Keep the deposit, text your buddy, block the number." "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 8)>>
+		<<run setup.updateStat("mentalHealth", -5)>>
+		<<run $history.weeklyLog.push("Walked out on a client who changed the terms (+8 Boundary Integrity).")>>
+	<</link>> <span class="hint">[+Boundary Integrity, lose the booking]</span></li>
+	<li><<link "Stay, but on your original terms only—or you leave" "EventRouter">>
+		<<if random(1, 100) <= 60>>
+			<<run setup.earnCash(300)>>
+			<<run $history.weeklyLog.push("Held your terms and the client backed down (+$300 cash).")>>
+		<<else>>
+			<<run setup.updateStat("mentalHealth", -20)>>
+			<<run setup.updateStat("boundaryIntegrity", -10)>>
+			<<run $history.weeklyLog.push("The red-flag booking went badly. You got out, shaken (-20 Mental Health).")>>
+		<</if>>
+	<</link>> <span class="hint">[Risky: maybe +$300, maybe worse]</span></li>
+</ul>
+
+:: Event_SugarTripConflict
+/* DRAFT — first pass, rewrite freely */
+<h3>Weekend in Miami</h3>
+<p>Your benefactor texts a screenshot of two first-class tickets. Friday to Monday. You have a group-project presentation Monday at 10.</p>
+<ul class="choices">
+	<li><<link "Go. Present from the airport lounge on Zoom." "EventRouter">>
+		<<run setup.earnCash(600)>>
+		<<run setup.addLifestyleCreep(75)>>
+		<<run setup.updateStat("gpa", -0.1)>>
+		<<run setup.updateStat("opsec", -5)>>
+		<<run $history.weeklyLog.push("Miami weekend: +$600 in gifts, but your group noticed the airport background (-0.1 GPA, +$75/mo lifestyle).")>>
+	<</link>> <span class="hint">[+$600, +Lifestyle Creep, -GPA, -OpSec]</span></li>
+	<li><<link "Decline sweetly and suggest dinner next week instead" "EventRouter">>
+		<<set $paths.sugar.allowance = Math.max(0, $paths.sugar.allowance - 50)>>
+		<<run $history.weeklyLog.push("Turned down the Miami trip—the allowance cooled off (-$50/wk).")>>
+	<</link>> <span class="hint">[Protect school, -$50/wk allowance]</span></li>
+</ul>
