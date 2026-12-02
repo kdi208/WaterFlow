@@ -1,0 +1,59 @@
+/* Double Exposure — editorial dark mode */
+body {
+	background-color: #141418;
+	color: #e4e4e7;
+	font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+	line-height: 1.65;
+}
+#ui-bar { background-color: #1c1c22; border-right: 1px solid #2e2e38; }
+#passages a, #ui-bar a { color: #f472b6; }
+
+.hud-header { padding-bottom: 10px; border-bottom: 1px solid #2e2e38; margin-bottom: 10px; }
+.hud-tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.hud-tabs button {
+	flex: 1; background: #272730; border: 1px solid #3f3f4e; color: #e4e4e7;
+	padding: 5px; cursor: pointer; font-size: 0.85em;
+}
+.hud-tabs button:hover { background: #3b3b49; }
+.hud-stat, .hud-list { font-size: 0.9em; margin-bottom: 4px; }
+
+.meter-label { font-size: 0.82em; margin-top: 6px; color: #a1a1aa; }
+.meter { width: 100%; height: 8px; background: #272730; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.meter-fill { height: 100%; background: #ec4899; transition: width 0.25s ease; }
+.meter-fill.opsec { background: #38bdf8; }
+
+.subtext { font-size: 0.85em; color: #a1a1aa; }
+.ok { color: #4ade80; }
+.warn { color: #fbbf24; }
+.danger { color: #f87171; font-weight: bold; }
+.hint { font-size: 0.82em; color: #94a3b8; margin-left: 6px; }
+.flash { padding: 8px 12px; background: #1e1e26; border-radius: 4px; }
+
+.alert-box, .bill-box, .collab-card {
+	background: #1e1e26; border-left: 4px solid #ec4899;
+	padding: 12px 15px; margin: 12px 0; border-radius: 4px;
+}
+.nav-links { font-size: 0.92em; }
+
+.planner-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.planner-table td { padding: 8px; border-bottom: 1px solid #272730; }
+.planner-controls { white-space: nowrap; text-align: right; }
+.block-count { display: inline-block; width: 28px; text-align: center; font-weight: bold; }
+.planner-toggles { margin: 12px 0; }
+
+.service-list { list-style: none; padding-left: 0; }
+.service-list li { margin: 8px 0; }
+.choices { list-style: none; padding-left: 0; }
+.choices li { margin: 10px 0; }
+
+#passages button, #ui-bar button {
+	background: #272730; border: 1px solid #3f3f4e; color: #e4e4e7;
+	padding: 6px 12px; border-radius: 4px; cursor: pointer;
+}
+#passages button:hover { background: #3b3b49; }
+
+.debug-bar { margin-top: 16px; padding: 8px; border: 1px dashed #fbbf24; font-size: 0.8em; }
+
+@media (max-width: 768px) {
+	.hint { display: block; margin-left: 0; }
+}

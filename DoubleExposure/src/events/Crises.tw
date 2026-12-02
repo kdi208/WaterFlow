@@ -1,0 +1,62 @@
+:: Event_iCloudSyncScare
+<h3>The Cloud Sync Heart Attack</h3>
+<p>You’re sitting in your Tuesday afternoon seminar when your laptop chimes with a notification in the top-right corner. You freeze.</p>
+<p>Because you’ve been shooting content on your personal phone without a dedicated burner device, your photos automatically backed up to the family-shared cloud storage. Your mom texted you an hour ago: <em>"Hey, is our iCloud storage almost full? Also why does the shared album say 'Uploading 42 items'?"</em></p>
+<<if $stats.opsec >= 70>>
+	<p>You slam your laptop shut, sprint to the hallway bathroom, and frantically disconnect your phone from the family plan before the thumbnails finish syncing.</p>
+<</if>>
+<ul class="choices">
+	<li><<link "Immediately scrub the cloud, change passwords & order a Burner Phone tonight (-$140)" "EventRouter">>
+		<<if setup.payUpkeep(140, true)>>
+			<<set $body.gear.burnerPhone = true>>
+			<<run setup.updateStat("mentalHealth", -10)>>
+			<<run setup.updateStat("opsec", -5)>>
+			<<run $history.weeklyLog.push("Cloud sync scare: scrubbed the album and bought a burner phone (-$140, -5 OpSec).")>>
+		<<else>>
+			<<run setup.updateStat("opsec", -18)>>
+			<<run setup.updateStat("mentalHealth", -15)>>
+			<<run $history.weeklyLog.push("Cloud sync scare: couldn't afford a burner—scrubbed what you could (-18 OpSec).")>>
+		<</if>>
+	<</link>> <span class="hint">[Stops future sync leaks, -$140, -10 Mental Health]</span></li>
+	<li><<link "Just turn off photo sync & pray nobody opened the album ($0)" "EventRouter">>
+		<<run setup.updateStat("opsec", -18)>>
+		<<run setup.updateStat("mentalHealth", -12)>>
+		<<run $history.weeklyLog.push("Cloud sync scare: turned off sync and hoped for the best (-18 OpSec).")>>
+	<</link>> <span class="hint">[Save cash, -18 OpSec, risk repeats until you buy a burner]</span></li>
+</ul>
+
+:: Event_SurgeryCampusRumors
+/* DRAFT — first pass, rewrite freely */
+<h3>"Did You Get Work Done?"</h3>
+<p>Your first day back in the lecture hall, you wear the baggiest hoodie you own. It doesn't matter. Halfway through attendance, the girl from your study group leans over: <em>"You look different. Like, good different. Did you go somewhere over break?"</em></p>
+<p>Two rows back, someone is very obviously not looking at you.</p>
+<ul class="choices">
+	<li><<link "Own it calmly: \"Yeah, I had surgery. Not really up for talking about it.\"" "EventRouter">>
+		<<run setup.updateStat("selfPerception", 6)>>
+		<<run setup.updateStat("opsec", -4)>>
+		<<run $history.weeklyLog.push("Owned the surgery rumor head-on (+6 Self-Perception, -4 OpSec).")>>
+	<</link>> <span class="hint">[+Self-Perception, small OpSec hit]</span></li>
+	<li><<link "Deflect: a new bra, a new gym routine, a laugh" "EventRouter">>
+		<<run setup.updateStat("mentalHealth", -6)>>
+		<<run $history.weeklyLog.push("Deflected the surgery questions—the lie sat heavy all week (-6 Mental Health).")>>
+	<</link>> <span class="hint">[-Mental Health, no OpSec change]</span></li>
+</ul>
+
+:: Event_OpSecCloseCall
+/* DRAFT — first pass, rewrite freely */
+<h3>Close Call</h3>
+<p>A message request from an account with no profile picture: a cropped screenshot of a photo you definitely posted under <em>$player.persona</em>, and one line underneath.</p>
+<p><em>"pretty sure i sit behind you in stats lol"</em></p>
+<p>OpSec is at <strong>$stats.opsec%</strong>. The walls are getting thin.</p>
+<ul class="choices">
+	<li><<link "Lock everything down: private accounts, new watermarks, a week offline" "EventRouter">>
+		<<run setup.updateStat("opsec", 15)>>
+		<<run setup.updateStat("energy", -15)>>
+		<<if $paths.subscription.active>><<set $paths.subscription.subs = Math.round($paths.subscription.subs * 0.85)>><</if>>
+		<<run $history.weeklyLog.push("Close call: went dark and rebuilt your privacy walls (+15 OpSec, lost some subscribers).")>>
+	<</link>> <span class="hint">[+15 OpSec, -15 Energy, subscribers churn]</span></li>
+	<li><<link "Block, report, and keep posting like nothing happened" "EventRouter">>
+		<<run setup.updateStat("mentalHealth", -10)>>
+		<<run $history.weeklyLog.push("Close call: blocked the account and kept going (-10 Mental Health).")>>
+	<</link>> <span class="hint">[Keep income, -10 Mental Health, risk stays]</span></li>
+</ul>

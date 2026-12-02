@@ -15,6 +15,10 @@ Save.onLoad.add(function (save) {
 	save.version = setup.SAVE_VERSION;
 });
 
+/* Sim, not a gamebook: no Back/Forward through history (stops undo-scumming
+   purchases and dice rolls). Save slots still work. */
+Config.history.maxStates = 1;
+
 /* --- CONSTANTS --- */
 setup.MIN_AGE = 18;
 setup.TOTAL_WEEKS = 33;

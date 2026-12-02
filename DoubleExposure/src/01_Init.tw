@@ -11,6 +11,7 @@
 	persona: "Mila",
 	age: 21,               /* Hard floor: setup.MIN_AGE (18) — enforced by setup.validateState() */
 	major: "business",     /* "arts", "business", "prelaw" */
+	activePath: null,      /* Key into $paths — the week's Primary Hustle */
 	goalType: "debt",      /* "debt", "relocate", "income" */
 	goalAmount: 15000,
 	boundaries: {
@@ -119,8 +120,10 @@
 	roommateKnows: false,
 	mentorUnlocked: false,
 	mentorTrust: 0,
-	collaborators: []      /* Populated via setup.addCollaborator(...) */
+	collaborators: [],     /* Populated via setup.addCollaborator(...) */
+	pendingCollabId: null  /* Set by the Network menu; plays as this week's first scene */
 }>>
+<<run setup.seedNetwork()>>
 
 /* --- 8. EVENT TRACKING & LOGS --- */
 <<set $history = {
@@ -128,6 +131,14 @@
 	weeklyLog: []          /* Summary bullet points shown every Sunday night */
 }>>
 
-<<set $debugMode = false>> /* Toggle true during playtesting */
+/* --- 9. WEEKLY LOOP & UI STATE --- */
+<<set $draftPlan = null>>   /* The Monday plan being edited (survives trips to the menus) */
+<<set $currentPlan = null>> /* The locked plan for the week in progress */
+<<set $eventQueue = []>>    /* Storylet passages still to play this week */
+<<set $ui = { flash: null }>>
+<<set $hudTab = "life">>
+
+/* Toggle true during playtesting — or open the game with ?debug at the end of the URL */
+<<set $debugMode = location.search.includes("debug")>>
 
 <<run setup.validateState()>>

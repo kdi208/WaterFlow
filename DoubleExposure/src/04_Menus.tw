@@ -1,0 +1,76 @@
+:: BodyCareMenu [nobr]
+<h2>Body, Salon & Private Clinic</h2>
+<p>Bank: <strong><<= setup.money($finances.bank)>></strong> | Cash Stash: <strong><<= setup.money($finances.cashStash)>></strong>
+<span class="subtext">(Salons & private clinics take your Cash Stash first—leaving zero bank trail.)</span></p>
+<<flash>>
+<p class="subtext">Hair: $body.hair.method ($body.hair.status) · Laser: $body.hair.laserSessions/6 · Nails: $body.nails.style ·
+Last STI panel: <<if $body.stiPanelDays > 100>>never<<else>>$body.stiPanelDays days ago<</if>></p>
+<<for _sec range setup.BODY_SECTIONS>>
+	<h3>_sec.title</h3>
+	<<serviceList "BODY_SERVICES" _sec.key "BodyCareMenu">>
+<</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>
+
+:: BankingAndGearMenu [nobr]
+<h2>Finances, Taxes & Gear Shop</h2>
+<p><strong>Bank:</strong> <<= setup.money($finances.bank)>> |
+<strong>Cash Stash:</strong> <<= setup.money($finances.cashStash)>> |
+<strong>Goal:</strong> <<= setup.money(setup.getTotalMoney())>> / <<= setup.money($player.goalAmount)>></p>
+<p class="subtext">Monthly Rent: <<= setup.money($finances.rentMonthly)>> | Lifestyle: <<= setup.money($finances.lifestyleBaseline)>>/mo |
+YTD Reported Income: <<= setup.money($finances.taxableIncomeYTD)>> | <strong>Taxes Owed: <<= setup.money($finances.taxesOwed)>></strong></p>
+<<flash>>
+<<for _sec range setup.BANK_SECTIONS>>
+	<h3>_sec.title</h3>
+	<<if _sec.note>><p class="subtext">_sec.note</p><</if>>
+	<<serviceList "BANK_SERVICES" _sec.key "BankingAndGearMenu">>
+<</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>
+
+:: NetworkAndCollabs [nobr]
+<h2>Whisper Network & Collaborators</h2>
+<p><strong>Roommate Trust:</strong> $network.roommateTrust% (<<= $network.roommateKnows ? "knows your secret" : "doesn't know">>) |
+<strong>Veteran Mentor:</strong> <<if $network.mentorUnlocked>>Trust $network.mentorTrust%<<else>>Not yet met<</if>></p>
+<<flash>>
+<<if $network.pendingCollabId>><p class="ok">Booked this week: <<= setup.getCollaborator($network.pendingCollabId).name>></p><</if>>
+<h3>Contacts & Co-Stars</h3>
+<<for _c range $network.collaborators>><<capture _c>>
+	<div class="collab-card">
+		<strong>_c.name</strong> (_c.role) — Trust: _c.trust%
+		<<if _c.blacklisted>> <span class="danger">[BLACKLISTED]</span><</if>><br>
+		<<if _c.vetted>>
+			<span class="ok">Clout _c.clout · Reliability _c.reliability · OpSec Hygiene _c.opsecHygiene · Boundary Respect _c.boundaryRespect</span>
+		<<else>>
+			<span class="subtext">Unvetted — traits hidden. Check creator whisper networks before booking!</span>
+		<</if>>
+		<br>
+		<<if !_c.vetted && !_c.blacklisted>>
+			<<button "Run Whisper Network Check (-10 Energy)" "NetworkAndCollabs">><<run setup.vetCollaborator(_c.id)>><</button>>
+		<</if>>
+		<<if !_c.blacklisted && !$network.pendingCollabId>>
+			<<button `"Book Collab Shoot This Week (-" + setup.money(setup.COLLAB_FEE) + " Airbnb/Fee)"` "NetworkAndCollabs">><<run setup.bookCollab(_c.id)>><</button>>
+		<</if>>
+	</div>
+<</capture>><</for>>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>
+
+:: ExplorePaths [nobr]
+<h2>Explore & Unlock Career Paths</h2>
+<p>Activate new income streams or pivot your primary hustle. Some paths need Gear (Banking/Gear menu) or a valid 14-day STI panel.</p>
+<ul class="service-list">
+<<for _key, _meta range setup.pathData>><<capture _key _meta>>
+	<li>
+		<strong>_meta.name</strong> <span class="hint">(~<<= setup.money(_meta.basePerBlock)>>/block, paid via _meta.payout<<if _meta.minGear>>, needs <<= setup.GEAR_LABELS[_meta.minGear]>><</if>><<if _meta.needsSTI>>, needs STI panel<</if>>)</span><br>
+		<<if $paths[_key].active>>
+			<<if $player.activePath === _key>><span class="ok">Active hustle</span>
+			<<else>><span class="ok">Unlocked</span> <<button "Set Active" "WeeklyPlanner">><<set $player.activePath = _key>><</button>><</if>>
+		<<else>>
+			<<button "Unlock & Enter This Path" "WeeklyPlanner">>
+				<<run setup.unlockPath(_key)>>
+				<<set $player.activePath = _key>>
+				<<if _key === "sugar">><<set $paths.sugar.activePartner = true>><<set $paths.sugar.allowance = 450>><</if>>
+			<</button>>
+		<</if>>
+	</li>
+<</capture>><</for>>
+</ul>
+<p>[[Return to Monday Planner|WeeklyPlanner]]</p>

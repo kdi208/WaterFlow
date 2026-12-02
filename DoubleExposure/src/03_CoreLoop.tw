@@ -1,0 +1,138 @@
+:: WeeklyPlanner
+<<if !$draftPlan || $draftPlan.week !== $calendar.week>>
+	<<run setup.syncCalendar()>>
+	<<run setup.ensureActivePath()>>
+	<<set $draftPlan = setup.newPlan()>>
+<</if>>
+<<set _meta = setup.getWeekMeta($calendar.week)>>
+<<set _req = setup.studyRequirement()>>
+<h2>Week $calendar.week: _meta.label</h2>
+<p class="nav-links">[[Salon & Clinic|BodyCareMenu]] · [[Banking, Taxes & Gear|BankingAndGearMenu]] · [[Network & Collabs|NetworkAndCollabs]] · [[Switch / Unlock Paths|ExplorePaths]]</p>
+<p class="subtext">Semester: $calendar.semester | Recommended Study Blocks: <strong>_req</strong></p>
+<<if $body.mods.recoveryWeeks > 0>>
+	<div class="alert-box"><strong>Medical Recovery Active ($body.mods.recoveryWeeks weeks left):</strong> No Gym or physical Work shifts this week. Rely on your Content Backlog ($finances.backlogCount sets saved).</div>
+<</if>>
+<div id="planner-ui"><<include "PlannerWidget">></div>
+
+:: PlannerWidget [nobr]
+<<set _p = $draftPlan>>
+<<set _avail = setup.planAvailable(_p)>>
+<p><strong>Time Blocks Remaining: _avail / _p.maxBlocks</strong></p>
+<table class="planner-table">
+<<for _cat range setup.PLAN_CATEGORIES>><<capture _cat>>
+	<tr>
+		<td><strong>_cat.label</strong></td>
+		<td class="planner-controls">
+			<<button "−">><<if setup.planAdjust($draftPlan, _cat.key, -1)>><<replace "#planner-ui">><<include "PlannerWidget">><</replace>><</if>><</button>>
+			<span class="block-count"><<= _p[_cat.key]>></span>
+			<<button "+">><<if setup.planAdjust($draftPlan, _cat.key, 1)>><<replace "#planner-ui">><<include "PlannerWidget">><</replace>><</if>><</button>>
+		</td>
+	</tr>
+<</capture>><</for>>
+</table>
+
+<div class="planner-toggles">
+	<<button `_p.allNighters ? "☑ All-Nighters ON (+3 Blocks, −20 Energy, −15 Readiness)" : "☐ Pull All-Nighters (+3 Blocks, −20 Energy, −15 Readiness)"`>>
+		<<run setup.planSetAllNighters($draftPlan, !$draftPlan.allNighters)>>
+		<<replace "#planner-ui">><<include "PlannerWidget">><</replace>>
+	<</button>>
+	<br><br>
+	Diet Strategy:
+	<<listbox "$body.diet" autoselect>>
+		<<option "Balanced Fuel (-$85/wk)" "balanced">>
+		<<option "Stress Takeout (-$140/wk, +Mental Health, Risk Bloat)" "overeating">>
+		<<option "Crash-Cut / Skip Meals (-$25/wk, -Energy, -GPA Focus)" "restricting">>
+	<</listbox>>
+	<br><br>
+	Primary Hustle This Week:
+	<<if setup.activePathKeys().length > 0>>
+		<<listbox "$player.activePath" autoselect>><<optionsfrom setup.activePathOptions()>><</listbox>>
+		<br>
+		<label><<checkbox "$draftPlan.buildBacklog" false true autocheck>> Spend work blocks shooting Content Backlog (no cash now, saves sets for later)</label>
+	<<else>>
+		<em>None yet</em> — [[unlock a path|ExplorePaths]] so your work blocks earn money.
+	<</if>>
+	<<if $network.pendingCollabId>>
+		<br><br><span class="ok">Collab booked this week: <<= setup.getCollaborator($network.pendingCollabId).name>></span>
+	<</if>>
+</div>
+
+<<if _avail === 0>>
+	<<button "Lock Schedule & Start Week" "ResolveWeek">>
+		<<set $currentPlan = clone($draftPlan)>>
+		<<run setup.resolveWeek($currentPlan)>>
+		<<set $draftPlan = null>>
+	<</button>>
+<<elseif _avail > 0>>
+	<p class="warn">Allocate all remaining time blocks (_avail left) to start the week.</p>
+<</if>>
+
+:: ResolveWeek
+<<goto "EventRouter">>
+
+:: EventRouter
+<<if $eventQueue.length > 0>>
+	<<goto $eventQueue.shift()>>
+<<else>>
+	<<goto "SundaySummary">>
+<</if>>
+
+:: SundaySummary [nobr]
+<h2>End of Week $calendar.week Summary</h2>
+<ul class="summary-log">
+	<<for _entry range $history.weeklyLog>><li>_entry</li><</for>>
+</ul>
+
+/* MONTHLY RENT CHECK (Every 4th Week) */
+<<if $calendar.week % 4 === 0>>
+	<<set _rent = setup.payRent()>>
+	<div class="bill-box">
+		<strong>Monthly Rent Due: <<= setup.money(_rent.due)>></strong><br>
+		<<if _rent.status === "bank">>
+			Paid automatically from your bank account.
+		<<elseif _rent.status === "cash">>
+			Bank was short! You deposited <<= setup.money(_rent.fromCash)>> from your Cash Stash to cover rent (risks bank/roommate questions, -5 OpSec).
+		<<else>>
+			<span class="danger">You cannot afford rent! Eviction warning & severe stress (-25 Mental Health).</span>
+		<</if>>
+	</div>
+<</if>>
+
+<<if $finances.bank < 0>>
+	<div class="bill-box"><span class="danger">Overdrawn:</span> your bank account is at <<= setup.money($finances.bank)>>. Deposit cash or earn digital income before rent.</div>
+<</if>>
+
+<p class="subtext">Bank <<= setup.money($finances.bank)>> · Cash <<= setup.money($finances.cashStash)>> · GPA $stats.gpa · Energy $stats.energy · OpSec $stats.opsec</p>
+
+/* CRITICAL STATE CHECKS (OpSec / Burnout / Graduation) */
+<<if $stats.opsec <= 0>>
+	<<goto "Crisis_Outed">>
+<<elseif $stats.mentalHealth <= 0>>
+	<<goto "Crisis_Burnout">>
+<<elseif $calendar.week >= setup.TOTAL_WEEKS>>
+	<<button "Graduation Day →" "Epilogue_Generator">><</button>>
+<<else>>
+	<<button `"Advance to Week " + ($calendar.week + 1)` "WeeklyPlanner">>
+		<<run setup.advanceWeek()>>
+	<</button>>
+<</if>>
+
+:: Flash [widget]
+<<widget "flash">>
+	<<if $ui.flash>>
+		<p @class="$ui.flash.type + ' flash'">$ui.flash.msg</p>
+		<<set $ui.flash = null>>
+	<</if>>
+<</widget>>
+
+<<widget "serviceList">>
+	/* _args[0] = catalog name, _args[1] = section key, _args[2] = passage to return to */
+	<ul class="service-list">
+	<<for _svc range setup.serviceView(_args[0], _args[1])>><<capture _svc>>
+		<li>
+			<<button _svc.label _args[2]>><<run setup.runService(_args[0], _svc.id)>><</button>>
+			<<if _svc.note>><span class="hint">_svc.note</span><</if>>
+		</li>
+	<</capture>><</for>>
+	</ul>
+<</widget>>

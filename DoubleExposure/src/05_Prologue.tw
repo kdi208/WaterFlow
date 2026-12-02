@@ -1,0 +1,168 @@
+:: Start
+<h1>DOUBLE EXPOSURE</h1>
+<p><em>It’s the Sunday night before Fall Semester begins. Your bursar portal is flashing a red balance, your rent just went up $150, and a campus coffee-shop wage won't pay the bills without tanking your GPA.</em></p>
+<p>You’re 21, sharp, and ready to look at options most people only whisper about—on your own terms.</p>
+
+<div class="alert-box">
+	<strong>Step 1: Identity & Major</strong><br>
+	Your Real Name: <<textbox "$player.name" $player.name>><br>
+	Your Stage / Persona Name: <<textbox "$player.persona" $player.persona>><br><br>
+	Choose Your College Major:<br>
+	<label><<radiobutton "$player.major" "arts">> Fine Arts / Photography <em>(Easy access to figure-modeling networks)</em></label><br>
+	<label><<radiobutton "$player.major" "business" checked>> Business / Marketing <em>(Lower tax rates & stronger promo skills)</em></label><br>
+	<label><<radiobutton "$player.major" "prelaw">> Pre-Law / Nursing <em>(Strict conduct codes; higher stakes if outed)</em></label>
+</div>
+
+<div class="alert-box">
+	<strong>Step 2: Financial Goal & Initial Look</strong><br>
+	<label><<radiobutton "$player.goalAmount" 15000 checked>> Pay Off $15,000 Tuition Debt by Graduation</label><br>
+	<label><<radiobutton "$player.goalAmount" 8000>> Save $8,000 for Post-Grad Relocation</label><br><br>
+	Starting Brand Aesthetic:
+	<<listbox "$body.brand" autoselect>>
+		<<option "Natural / Unfiltered" "natural">>
+		<<option "Girl-Next-Door / Co-Ed" "girlNextDoor">>
+		<<option "High-Glam / Editorial" "highGlam">>
+		<<option "Alt / Edgy" "alt">>
+	<</listbox>>
+</div>
+
+<div class="alert-box">
+	<strong>Step 3: Where Do You Start?</strong><br>
+	<em>(You can explore or pivot to any of the 10 paths later from your Monday Planner.)</em><br>
+	<<listbox "$player.activePath">>
+		<<option "Fine Art / Figure Modeling (Safe, Hourly, Daytime)" "fineArt">>
+		<<option "Bottle Girl / Promo (100% Legal Nightlife Gateway)" "bottlePromo">>
+		<<option "Glamour & Boudoir Modeling (Agency / Freelance)" "glamour">>
+		<<option "Subscription Creator (High Autonomy, Starts With a Ring Light)" "subscription">>
+		<<option "Fetish / Findom / Audio (Faceless, High OpSec)" "fetishAudio">>
+	<</listbox>>
+</div>
+
+<div id="start-error"></div>
+<<button "Begin Fall Semester (Week 1)">>
+	<<set $player.name = $player.name.trim()>>
+	<<set $player.persona = $player.persona.trim()>>
+	<<if !$player.name || !$player.persona>>
+		<<replace "#start-error">><p class="warn">Give both your real name and your persona a name.</p><</replace>>
+	<<else>>
+		<<set $player.goalType = $player.goalAmount === 8000 ? "relocate" : "debt">>
+		<<run setup.unlockPath($player.activePath)>>
+		<<if $player.activePath === "subscription">><<set $body.gear.ringLight = true>><</if>>
+		<<run setup.validateState()>>
+		<<goto "WeeklyPlanner">>
+	<</if>>
+<</button>>
+
+:: StoryCaption
+<div class="hud-header">
+	<strong>$player.name</strong> <em>("$player.persona")</em><br>
+	<span class="subtext">Week $calendar.week / <<= setup.TOTAL_WEEKS>> — $calendar.semester</span>
+</div>
+<div class="hud-tabs">
+	<<button "Life">><<set $hudTab = "life">><<replace "#hud-panel">><<include "HUD_Content">><</replace>><</button>>
+	<<button "Body">><<set $hudTab = "body">><<replace "#hud-panel">><<include "HUD_Content">><</replace>><</button>>
+	<<button "Ledger">><<set $hudTab = "ledger">><<replace "#hud-panel">><<include "HUD_Content">><</replace>><</button>>
+</div>
+<div id="hud-panel"><<include "HUD_Content">></div>
+<<if $debugMode>><<include "DebugBar">><</if>>
+
+:: HUD_Content [nobr]
+<<if $hudTab === "life">>
+	<div class="hud-stat">Bank: <strong><<= setup.money($finances.bank)>></strong> | Cash: <strong><<= setup.money($finances.cashStash)>></strong></div>
+	<div class="hud-stat">GPA: <strong>$stats.gpa</strong> / 4.0 <span class="subtext">($player.major)</span></div>
+	<<meter "Energy" $stats.energy>>
+	<<meter "Mental Health" $stats.mentalHealth>>
+	<<meter "OpSec / Privacy" $stats.opsec "opsec">>
+	<<meter "Boundaries" $stats.boundaryIntegrity>>
+<<elseif $hudTab === "body">>
+	<div class="hud-stat">Brand: <strong>$body.brand</strong></div>
+	<<meter "Physical Readiness" $stats.readiness>>
+	<<meter "Body Confidence" $stats.selfPerception>>
+	<div class="hud-list">
+		• <strong>Hair:</strong> $body.hair.method ($body.hair.status)<br>
+		• <strong>Nails:</strong> $body.nails.style <<if $body.nails.daysLeft > 0>>($body.nails.daysLeft d)<</if>><br>
+		• <strong>Intimate Care:</strong> <<if $body.intimate.bleached>>Treated ($body.intimate.maintenanceDays d)<<else>>Natural<</if>><br>
+		• <strong>Stamina:</strong> $stats.stamina% | <strong>Cycle:</strong> Wk $body.cycleWeek/4<br>
+		• <strong>STI Panel:</strong> <<if $body.stiPanelDays <= 14>><span class="ok">Valid ($body.stiPanelDays d)</span><<else>><span class="warn">Expired</span><</if>><br>
+		• <strong>Backlog:</strong> $finances.backlogCount sets saved
+		<<if $body.mods.recoveryWeeks > 0>><br><span class="warn">• Surgery Recovery: $body.mods.recoveryWeeks wks</span><</if>>
+	</div>
+<<else>>
+	<div class="hud-list">
+		• <strong>Goal:</strong> <<= setup.money(setup.getTotalMoney())>> / <<= setup.money($player.goalAmount)>><br>
+		• <strong>Rent:</strong> <<= setup.money($finances.rentMonthly)>>/mo<br>
+		• <strong>Lifestyle Creep:</strong> <<= setup.money($finances.lifestyleBaseline)>>/mo<br>
+		• <strong>Taxes Owed:</strong> <span class="warn"><<= setup.money($finances.taxesOwed)>></span><br>
+		• <strong>1099 YTD:</strong> <<= setup.money($finances.taxableIncomeYTD)>><br>
+		• <strong>FAFSA Aid:</strong> <<if $finances.fafsaAidActive>>Active<<else>><span class="warn">Lost</span><</if>>
+	</div>
+	<hr>
+	<div class="hud-list">
+		<strong>Active Hustle:</strong> <<= $player.activePath ? setup.pathData[$player.activePath].name : "None">><br>
+		<<if $paths.subscription.active>>• Subs: $paths.subscription.subs<br><</if>>
+		• Collaborators: $network.collaborators.length
+	</div>
+<</if>>
+
+:: HUD_Widgets [widget]
+<<widget "meter">>
+	<div class="meter-label">_args[0] (_args[1]%)</div>
+	<div class="meter"><div @class="'meter-fill ' + (_args[2] || '')" @style="'width:' + _args[1] + '%'"></div></div>
+<</widget>>
+
+:: DebugBar [nobr]
+<div class="debug-bar">
+	<strong>DEBUG</strong><br>
+	<<link "+$1000 Bank">><<set $finances.bank += 1000>><<goto `passage()`>><</link>> ·
+	<<link "+$1000 Cash">><<set $finances.cashStash += 1000>><<goto `passage()`>><</link>> ·
+	<<link "Skip Week">><<run setup.advanceWeek()>><<set $draftPlan = null>><<goto "WeeklyPlanner">><</link>> ·
+	<<link "OpSec → 10">><<set $stats.opsec = 10>><<goto `passage()`>><</link>> ·
+	<<link "Unlock all paths + gear">><<for _k range Object.keys($paths)>><<run setup.unlockPath(_k)>><</for>><<for _g range Object.keys($body.gear)>><<set $body.gear[_g] = true>><</for>><<goto `passage()`>><</link>> ·
+	<<link "Schema inspector">><<goto "SchemaInspector">><</link>><br>
+	Force storylet: <<listbox "_forceId">><<optionsfrom setup.storyletCatalog.map(s => s.passage)>><</listbox>>
+	<<link "Play now">><<set $eventQueue.unshift(_forceId)>><<goto "EventRouter">><</link>>
+</div>
+
+:: Crisis_Outed
+<h2>THE GLASS HOUSE (OPSEC BREACHED)</h2>
+<p>Your phone won’t stop buzzing. Someone from campus connected the dots—a distinctive mark, a leaked clip, or a sloppy cash trail—and screenshots are circulating in group chats.</p>
+<<if ($network.roommateKnows && $network.roommateTrust >= 70) || $network.mentorTrust >= 50>>
+	<p>It hurts, and the whispers in the hallway sting—but you aren't alone. Your allies step in, you file formal harassment/DMCA complaints, and you refuse to be shamed out of your degree.</p>
+<<else>>
+	<p>Without a strong support network or clean separation, the fallout threatens your standing in the $player.major program, forcing an abrupt end-of-year pivot.</p>
+<</if>>
+[[View Final Summary|Epilogue_Generator]]
+
+:: Crisis_Burnout
+<h2>SYSTEM OVERLOAD</h2>
+<p>You pushed past exhaustion, skipped meals, ignored your own boundaries, and let the pressure of midterms and late-night hustles drain you empty. Your body forces a hard stop—requiring a medical leave to recover your health.</p>
+[[View Final Summary|Epilogue_Generator]]
+
+:: Epilogue_Generator
+<<set _netWorth = setup.getTotalMoney()>>
+<h2>Year Complete — Epilogue</h2>
+<<if _netWorth >= $player.goalAmount>>
+	<p class="ok"><strong>Financial Goal Achieved!</strong> You finished the year with <<= setup.money(_netWorth)>> saved—clearing your target of <<= setup.money($player.goalAmount)>>.</p>
+<<else>>
+	<p>You finished the year with <<= setup.money(_netWorth)>> (short of your <<= setup.money($player.goalAmount)>> goal), though you survived tuition and rent on your own terms.</p>
+<</if>>
+<<if $finances.lifestyleBaseline >= 900>>
+	<p class="warn"><strong>The Golden Handcuffs:</strong> Your monthly lifestyle climbed to <<= setup.money($finances.lifestyleBaseline)>>/mo. Walking away for an entry-level graduate salary now feels financially impossible—keeping you tethered to the industry.</p>
+<</if>>
+<<if $stats.gpa >= 3.0 && $stats.opsec > 0>>
+	<<if $player.major === "business" || $paths.subscription.rep >= 60>>
+		<p><strong>The Clean Exit / Resume Pivot:</strong> With a $stats.gpa GPA and your privacy intact, you translate your marketing, bookkeeping, and production skills into a legitimate "Freelance Brand Consultancy" on your resume.</p>
+	<<else>>
+		<p><strong>Quiet Graduation:</strong> You walk across the stage with a $stats.gpa GPA, close down your persona accounts cleanly, and step into your next chapter with nobody the wiser.</p>
+	<</if>>
+<<elseif $stats.gpa < 2.0>>
+	<p class="danger">Academic probation delayed your degree—forcing you to lean full-time into your highest-earning paths while deciding whether to re-enroll next fall.</p>
+<<else>>
+	<p><strong>Scraped Through:</strong> A $stats.gpa GPA isn't the transcript you pictured in August, but you kept your enrollment—and you know exactly what it cost.</p>
+<</if>>
+<<if $stats.selfPerception >= 75 && $stats.boundaryIntegrity >= 75>>
+	<p>Most importantly, you kept your sense of self intact. You treated your body with respect, held your hard lines, and never let an algorithm or client dictate your worth.</p>
+<<else>>
+	<p>Months of staring at ring lights, chasing beauty edits, or stretching your limits left bruises on your confidence—reminding you that reclaiming your body for <em>yourself</em> will take time.</p>
+<</if>>
+<<button "Play Again">><<run Engine.restart()>><</button>>
