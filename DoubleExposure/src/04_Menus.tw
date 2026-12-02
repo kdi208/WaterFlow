@@ -3,7 +3,7 @@
 <p>Bank: <strong><<= setup.money($finances.bank)>></strong> | Cash Stash: <strong><<= setup.money($finances.cashStash)>></strong>
 <span class="subtext">(Salons & private clinics take your Cash Stash first—leaving zero bank trail.)</span></p>
 <<flash>>
-<p class="subtext">Hair: $body.hair.method ($body.hair.status) · Laser: $body.hair.laserSessions/6 · Nails: $body.nails.style ·
+<p class="subtext">Hair: $body.hair.method ($body.hair.status) · Laser: $body.hair.laserSessions/<<= setup.laserSessionsNeeded()>> · Nails: $body.nails.style ·
 Last STI panel: <<if $body.stiPanelDays > 100>>never<<else>>$body.stiPanelDays days ago<</if>></p>
 <<for _sec range setup.BODY_SECTIONS>>
 	<h3>_sec.title</h3>

@@ -69,9 +69,9 @@ setup.tickBodyTimers = function (groomingBlocks, log) {
 			log.push("Wax fully grew out—book another appointment or switch methods.");
 		}
 	} else if (b.hair.method === "laser") {
-		/* 6+ sessions = permanently smooth with zero grooming blocks.
+		/* Full course (6–9 sessions, see setup.laserSessionsNeeded) = permanently smooth.
 		   Mid-course, hair is sparser: 1 block of shaving is enough. */
-		if (b.hair.laserSessions >= 6) {
+		if (setup.laserComplete()) {
 			b.hair.status = "smooth";
 		} else {
 			shaveWeek(1);
@@ -79,6 +79,9 @@ setup.tickBodyTimers = function (groomingBlocks, log) {
 	} else {
 		b.hair.status = "natural";
 	}
+
+	/* 1b. FRAME DRIFT (gym & diet → weight/waist/hips) */
+	setup.tickFrame(v.currentPlan ? v.currentPlan.gym : 0, log);
 
 	/* 2. NAILS & CAMPUS LAB FRICTION */
 	if (b.nails.style !== "natural") {
@@ -134,6 +137,9 @@ setup.getBodyMultiplier = function (pathKey) {
 	if (b.bloated && ["glamour", "dancing", "bottlePromo"].includes(pathKey)) {
 		mult -= 0.12;
 	}
+
+	/* Body frame preset (Canon / Petite / Curvy) */
+	mult += setup.getFramePathMod(pathKey);
 
 	/* Path-Specific Aesthetic Rules */
 	switch (pathKey) {
@@ -207,14 +213,15 @@ setup.BODY_SERVICES = [
 	  apply: v => { v.body.hair.method = "natural"; v.body.hair.status = "natural"; return "Going natural. Fine Art and natural-niche audiences will love it."; } },
 	{ id: "wax", section: "hair", cost: 95, cashFirst: true, label: "Full Body Wax ($95 — Lasts 3 Weeks)",
 	  apply: v => { Object.assign(v.body.hair, { method: "waxing", status: "smooth", regrowthDays: 21 }); return "Booked full-body wax (-$95). Smooth for 2 weeks, regrowth on week 3."; } },
-	{ id: "laser", section: "hair", cost: 250, cashFirst: true,
-	  label: v => "Laser Hair Removal Session ($250 — Session " + (v.body.hair.laserSessions + 1) + "/6)",
-	  available: v => v.body.hair.laserSessions < 6,
+	{ id: "laser", section: "hair", cost: () => setup.laserSessionCost(), cashFirst: true,
+	  label: v => "Laser Hair Removal Session (" + setup.money(setup.laserSessionCost()) + " — Session " + (v.body.hair.laserSessions + 1) + "/" + setup.laserSessionsNeeded() + ")",
+	  note: "Sessions needed depend on skin tone & hair color",
+	  available: v => !setup.laserComplete(),
 	  apply: v => {
 		v.body.hair.method = "laser";
 		v.body.hair.laserSessions += 1;
-		if (v.body.hair.laserSessions >= 6) { v.body.hair.status = "smooth"; return "Final laser session complete—permanently smooth, no more prep blocks!"; }
-		return "Completed laser session (" + v.body.hair.laserSessions + "/6).";
+		if (setup.laserComplete()) { v.body.hair.status = "smooth"; return "Final laser session complete—permanently smooth, no more prep blocks!"; }
+		return "Completed laser session (" + v.body.hair.laserSessions + "/" + setup.laserSessionsNeeded() + ").";
 	  } },
 
 	/* 2. Nails & Detail Grooming */
@@ -264,6 +271,7 @@ setup.BODY_SERVICES = [
 	  apply: v => {
 		v.body.mods.implants = true;
 		v.body.mods.recoveryWeeks = 3;
+		v.body.frame.bust += 3;
 		setup.updateStat("opsec", -10);
 		return "Surgery booked (-$5,200). 3-week medical downtime starts now—rely on your Content Backlog (" + v.finances.backlogCount + " sets) and manage campus rumors (-10 OpSec).";
 	  } }

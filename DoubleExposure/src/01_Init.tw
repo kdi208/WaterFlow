@@ -55,11 +55,14 @@
 /* --- 4. BODY, GROOMING & MODIFICATION TIMERS --- */
 <<set $body = {
 	brand: "natural",      /* "natural", "girlNextDoor", "highGlam", "alt", "luxury", "domme" */
+	frame: Object.assign({ preset: "canon" }, clone(setup.FRAME_PRESETS.canon.measurements)), /* Comp card (see BodyFrame.js) */
+	skinTone: "olive",     /* "light", "olive", "brown", "deep" — affects laser sessions/cost */
+	hairColor: "darkBrown",/* "darkBrown", "black", "blonde", "red" */
 	hair: {
 		method: "shaving", /* "shaving", "waxing", "laser", "natural" */
 		status: "smooth",  /* "smooth", "stubble", "natural" */
 		regrowthDays: 0,   /* Ticks down after waxing */
-		laserSessions: 0   /* Hits 6 = permanent smooth without prep cost */
+		laserSessions: 0   /* Hits setup.laserSessionsNeeded() (6–9) = permanently smooth */
 	},
 	nails: {
 		style: "natural",  /* "natural", "gel", "acrylic" */

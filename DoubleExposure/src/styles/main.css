@@ -57,3 +57,5 @@ body {
 @media (max-width: 768px) {
 	.hint { display: block; margin-left: 0; }
 }
+
+details.customize summary, details.comp-card summary { cursor: pointer; }

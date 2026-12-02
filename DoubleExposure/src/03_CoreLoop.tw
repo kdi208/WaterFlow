@@ -1,4 +1,4 @@
-:: WeeklyPlanner
+:: WeeklyPlanner [nobr]
 <<if !$draftPlan || $draftPlan.week !== $calendar.week>>
 	<<run setup.syncCalendar()>>
 	<<run setup.ensureActivePath()>>
@@ -117,7 +117,7 @@
 	<</button>>
 <</if>>
 
-:: Flash [widget]
+:: Flash [widget nobr]
 <<widget "flash">>
 	<<if $ui.flash>>
 		<p @class="$ui.flash.type + ' flash'">$ui.flash.msg</p>

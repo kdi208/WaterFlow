@@ -22,8 +22,9 @@ setup.runService = function (catalogName, id) {
 		setup.flash("warn", "That option isn't available right now.");
 		return false;
 	}
-	if (s.cost > 0 && !setup.payUpkeep(s.cost, !!s.cashFirst)) {
-		setup.flash("warn", "Not enough funds — need " + setup.money(s.cost) + ".");
+	const cost = typeof s.cost === "function" ? s.cost(v) : s.cost;
+	if (cost > 0 && !setup.payUpkeep(cost, !!s.cashFirst)) {
+		setup.flash("warn", "Not enough funds — need " + setup.money(cost) + ".");
 		return false;
 	}
 	const r = s.apply(v);

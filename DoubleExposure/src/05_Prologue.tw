@@ -26,6 +26,18 @@
 	<</listbox>>
 </div>
 
+<details class="alert-box customize">
+	<summary><strong>Customize Frame, Skin Tone & Hair Color</strong> <span class="subtext">(optional — default is the Canon build: 5'9", athletic)</span></summary>
+	<p>Body Frame:
+	<<listbox "$body.frame.preset" autoselect>><<optionsfrom setup.optionsMap(setup.FRAME_PRESETS, p => p.label)>><</listbox>></p>
+	<ul class="subtext">
+	<<for _fp range Object.values(setup.FRAME_PRESETS)>><li><strong>_fp.label:</strong> _fp.blurb</li><</for>>
+	</ul>
+	<p>Skin Tone: <<listbox "$body.skinTone" autoselect>><<optionsfrom setup.optionsMap(setup.SKIN_TONES)>><</listbox>>
+	&nbsp; Hair Color: <<listbox "$body.hairColor" autoselect>><<optionsfrom setup.optionsMap(setup.HAIR_COLORS)>><</listbox>></p>
+	<p class="subtext">Dark hair on light or olive skin clears laser in 6 sessions. Lighter hair or deeper skin tones need 7–9 sessions, and deeper tones need a pricier Nd:YAG clinic.</p>
+</details>
+
 <div class="alert-box">
 	<strong>Step 3: Where Do You Start?</strong><br>
 	<em>(You can explore or pivot to any of the 10 paths later from your Monday Planner.)</em><br>
@@ -46,6 +58,7 @@
 		<<replace "#start-error">><p class="warn">Give both your real name and your persona a name.</p><</replace>>
 	<<else>>
 		<<set $player.goalType = $player.goalAmount === 8000 ? "relocate" : "debt">>
+		<<run setup.applyFramePreset($body.frame.preset)>>
 		<<run setup.unlockPath($player.activePath)>>
 		<<if $player.activePath === "subscription">><<set $body.gear.ringLight = true>><</if>>
 		<<run setup.validateState()>>
@@ -53,7 +66,7 @@
 	<</if>>
 <</button>>
 
-:: StoryCaption
+:: StoryCaption [nobr]
 <div class="hud-header">
 	<strong>$player.name</strong> <em>("$player.persona")</em><br>
 	<span class="subtext">Week $calendar.week / <<= setup.TOTAL_WEEKS>> — $calendar.semester</span>
@@ -76,6 +89,12 @@
 	<<meter "Boundaries" $stats.boundaryIntegrity>>
 <<elseif $hudTab === "body">>
 	<div class="hud-stat">Brand: <strong>$body.brand</strong></div>
+	<div class="hud-stat"><<= setup.fmtHeight($body.frame.heightIn)>>, $body.frame.weightLb lbs · <<= setup.fmtInches($body.frame.bust)>>–<<= setup.fmtInches($body.frame.waist)>>–<<= setup.fmtInches($body.frame.hips)>></div>
+	<details class="comp-card"><summary class="subtext">Comp card</summary><div class="hud-list">
+		Frame: <<= setup.FRAME_PRESETS[$body.frame.preset].label>><br>
+		Skin: <<= setup.SKIN_TONES[$body.skinTone]>> · Hair: <<= setup.HAIR_COLORS[$body.hairColor]>><br>
+		Thigh <<= setup.fmtInches($body.frame.thigh)>> · Wrist <<= setup.fmtInches($body.frame.wrist)>> · Ankle <<= setup.fmtInches($body.frame.ankle)>> · Neck <<= setup.fmtInches($body.frame.neck)>>
+	</div></details>
 	<<meter "Physical Readiness" $stats.readiness>>
 	<<meter "Body Confidence" $stats.selfPerception>>
 	<div class="hud-list">
@@ -104,7 +123,7 @@
 	</div>
 <</if>>
 
-:: HUD_Widgets [widget]
+:: HUD_Widgets [widget nobr]
 <<widget "meter">>
 	<div class="meter-label">_args[0] (_args[1]%)</div>
 	<div class="meter"><div @class="'meter-fill ' + (_args[2] || '')" @style="'width:' + _args[1] + '%'"></div></div>
