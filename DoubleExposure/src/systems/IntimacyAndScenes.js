@@ -180,10 +180,10 @@ setup.routePayout = function (pathKey, amount) {
 	const meta = setup.pathData[pathKey];
 	const f = State.variables.finances;
 	if (meta.payout === "bank") { setup.earnToBank(amount); return "to Bank"; }
-	if (meta.payout === "cash") { f.cashStash += amount; return "in Cash"; }
+	if (meta.payout === "cash") { setup.earnCash(amount); return "in Cash"; }
 	const hourly = Math.round(amount * 0.35);
 	setup.earnToBank(hourly);
-	f.cashStash += amount - hourly;
+	setup.earnCash(amount - hourly);
 	return "split Bank/Cash";
 };
 
@@ -241,7 +241,8 @@ setup.tickIntimacy = function (plan, log) {
 	const path = v.player.activePath;
 	let delta = -plan.rest * 2;
 	if (plan.worked) {
-		if (setup.IN_PERSON_PATHS.includes(path)) delta += plan.work * 3;
+		if (path === "escorting") { /* charged per booking in processWorkBlocks */ }
+		else if (setup.IN_PERSON_PATHS.includes(path)) delta += plan.work * 3;
 		else if (path === "studioCam") delta += plan.work * 2;
 	}
 	if (!plan.worked) delta -= 5;

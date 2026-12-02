@@ -61,3 +61,7 @@ body {
 details.customize summary, details.comp-card summary { cursor: pointer; }
 .meter-fill.fatigue { background: #a78bfa; }
 .body-callbacks { color: #d4d4d8; font-style: italic; }
+.route { margin: 6px 0 6px 12px; }
+.req { font-size: 0.82em; color: #f87171; margin-right: 8px; }
+.req.ok { color: #4ade80; }
+.path-card { padding: 6px 0; border-bottom: 1px solid #272730; }

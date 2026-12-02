@@ -23,7 +23,13 @@ Windows: install [Tweego](https://www.motoslave.net/tweego/) and SugarCube 2.37.
 ./build.sh && node tools/balance-sim.cjs 25
 ```
 
-Plays 25 full seasons per strategy with the real game code and prints finish/burnout/outed rates, money, GPA and mental health. Run it after any number change. Edit `STRATEGIES` at the top of the file to test new builds.
+Plays 25 full seasons per strategy (strategies unlock their path directly, skipping the tier gates) with the real game code and prints finish/burnout/outed rates, money, GPA and mental health. Run it after any number change. Edit `STRATEGIES` at the top of the file to test new builds.
+
+```bash
+node tools/balance-sim.cjs 15 dancing                                   # one strategy
+OVERRIDE='{"REST.mentalCap":20,"DANCE_TOLL.mental":0}' node tools/balance-sim.cjs 15   # try values without editing code
+TRACE=1 node tools/balance-sim.cjs 1 "escort balanced"                  # week-by-week log
+```
 
 ## Intimate scene detail
 
@@ -42,6 +48,7 @@ There are three heat levels: Fade to black, Sensual and Explicit. They're chosen
 | `src/04_Menus.tw` | Salon/clinic, banking/gear, network and path menus |
 | `src/05_Prologue.tw` | **System 6** — character creation, sidebar HUD, debug bar, crises, epilogue |
 | `src/systems/IntimacyAndScenes.js`, `SessionProse.js`, `src/events/Sessions.tw` | Heat setting, touch fatigue, 3-beat interactive sessions |
+| `src/systems/Progression.js`, `src/events/Poaching.tw` | Path tiers, contact routes, poaching, Visual Polish, Veteran Mentor |
 | `src/events/` | Storylet scenes (one passage each, ending in `[[Continue\|EventRouter]]`) |
 | `src/styles/main.css` | Dark editorial theme |
 

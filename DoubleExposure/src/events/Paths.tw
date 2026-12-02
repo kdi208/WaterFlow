@@ -6,7 +6,7 @@
 <ul class="choices">
 	<li><<link "Take the booking. Rent is rent." "EventRouter">>
 		<<set _bonus = 250>>
-		<<set $finances.cashStash += _bonus>>
+		<<run setup.earnCash(_bonus)>>
 		<<run setup.updateStat("gpa", -0.15)>>
 		<<run setup.updateStat("energy", -15)>>
 		<<run $history.weeklyLog.push("Took the midterm-eve booking (+$250 cash, -0.15 GPA).")>>
@@ -25,7 +25,7 @@
 <p>A regular at the rail waves you over. He's harmless, mostly. He wants to "just talk" for an hour—at half your rate.</p>
 <ul class="choices">
 	<li><<link "Take the discounted hour. Something beats nothing." "EventRouter">>
-		<<set $finances.cashStash += 120>>
+		<<run setup.earnCash(120)>>
 		<<run setup.updateStat("boundaryIntegrity", -3)>>
 		<<run $history.weeklyLog.push("Slow night at the club: took a discounted hour (+$120 cash).")>>
 	<</link>> <span class="hint">[+$120 Cash, -3 Boundary Integrity]</span></li>
@@ -49,7 +49,7 @@
 	<</link>> <span class="hint">[+Boundary Integrity, lose the booking]</span></li>
 	<li><<link "Stay, but on your original terms only—or you leave" "EventRouter">>
 		<<if random(1, 100) <= 60>>
-			<<set $finances.cashStash += 300>>
+			<<run setup.earnCash(300)>>
 			<<run $history.weeklyLog.push("Held your terms and the client backed down (+$300 cash).")>>
 		<<else>>
 			<<run setup.updateStat("mentalHealth", -20)>>
@@ -65,7 +65,7 @@
 <p>Your benefactor texts a screenshot of two first-class tickets. Friday to Monday. You have a group-project presentation Monday at 10.</p>
 <ul class="choices">
 	<li><<link "Go. Present from the airport lounge on Zoom." "EventRouter">>
-		<<set $finances.cashStash += 600>>
+		<<run setup.earnCash(600)>>
 		<<run setup.addLifestyleCreep(75)>>
 		<<run setup.updateStat("gpa", -0.1)>>
 		<<run setup.updateStat("opsec", -5)>>

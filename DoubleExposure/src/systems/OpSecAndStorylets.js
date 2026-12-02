@@ -100,9 +100,18 @@ setup.storyletCatalog = [
 	  condition: v => v.body.frame.heightIn >= 68 && v.body.frame.waist >= 29 && ["glamour", "bottlePromo"].includes(v.player.activePath) },
 	{ id: "frame_petite_implant_pressure", passage: "Event_FramePetiteImplants", priority: 45, once: true,
 	  condition: v => v.body.frame.heightIn <= 64 && !v.body.mods.implants && ["dancing", "studioCam", "glamour"].includes(v.player.activePath) },
-	/* Sugar: landing an arrangement after 2+ weeks of searching */
-	{ id: "sugar_first_match", passage: "Event_SugarFirstMatch", priority: 55, once: false,
-	  condition: (v, plan) => v.player.activePath === "sugar" && !v.paths.sugar.activePartner && v.paths.sugar.searchWeeks >= 2 && plan.worked },
+	/* Sugar: guaranteed match once search progress hits 3 (pity timer) */
+	{ id: "sugar_first_match", passage: "Event_SugarFirstMatch", priority: 90, once: false,
+	  condition: (v, plan) => v.player.activePath === "sugar" && !v.paths.sugar.activePartner && v.paths.sugar.searchProgress >= 3 },
+	/* Poaching: high Visual Polish gets her scouted into higher tiers */
+	{ id: "poach_bottle_to_dancing", passage: "Event_PoachedByClubManager", priority: 55, once: true,
+	  condition: (v, plan) => v.player.activePath === "bottlePromo" && plan.worked && !v.paths.dancing.active && setup.getVisualPolish() >= 70 && v.paths.bottlePromo.rep >= 10 },
+	{ id: "poach_to_glamour", passage: "Event_PoachedGlamourScout", priority: 52, once: true,
+	  condition: (v, plan) => ["fineArt", "bottlePromo"].includes(v.player.activePath) && plan.worked && !v.paths.glamour.active && setup.getVisualPolish() >= 65 },
+	{ id: "poach_to_sugar_vip", passage: "Event_PoachedBySugarVIP", priority: 55, once: true,
+	  condition: (v, plan) => ["bottlePromo", "glamour", "dancing"].includes(v.player.activePath) && plan.worked && !v.paths.sugar.activePartner && setup.getVisualPolish() >= 75 && v.calendar.week >= 3 },
+	{ id: "poach_sub_to_studio", passage: "Event_PoachedByStudioAgency", priority: 50, once: true,
+	  condition: v => v.paths.subscription.active && !v.paths.studioCam.active && v.paths.subscription.subs >= 35 && setup.getVisualPolish() >= 70 },
 	/* Fallback generic campus/reflection scenes so queue never runs dry */
 	{ id: "gen_coffee_budget", passage: "Event_GenericCampusCoffee", priority: 5, once: false, condition: () => true },
 	{ id: "gen_quiet_night", passage: "Event_GenericQuietStudy", priority: 5, once: false, condition: () => true }

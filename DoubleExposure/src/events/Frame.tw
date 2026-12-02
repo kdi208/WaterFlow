@@ -35,22 +35,22 @@
 :: Event_SugarFirstMatch
 /* DRAFT — landing an arrangement */
 <h3>The Third Coffee</h3>
-<p>After <<= $paths.sugar.searchWeeks>> weeks of apps, ghostings and one man who spent forty minutes explaining crypto, this one is different. He's punctual, polite, and slides a folded note across the table: a weekly figure, a list of expectations, and a line that says <em>"Your schedule comes first."</em></p>
+<p>After weeks of apps, ghostings and one man who spent forty minutes explaining crypto, this one is different. He's punctual, polite, and slides a folded note across the table: a weekly figure, a list of expectations, and a line that says <em>"Your schedule comes first."</em></p>
 <ul class="choices">
 	<li><<link "Negotiate firmly: name a higher number and clear limits" "EventRouter">>
 		<<if random(1, 100) <= 55 + Math.round($stats.selfPerception / 5)>>
-			<<set $paths.sugar.activePartner = true>><<set $paths.sugar.allowance = random(450, 550)>>
+			<<set $paths.sugar.activePartner = true>><<set $paths.sugar.searchProgress = 0>><<set $paths.sugar.allowance = random(470, 500)>>
 			<<run $history.weeklyLog.push("Negotiated a sugar arrangement on your terms: " + setup.money($paths.sugar.allowance) + "/wk.")>>
 		<<else>>
-			<<set $paths.sugar.searchWeeks = 0>>
+			<<set $paths.sugar.searchProgress = 0>>
 			<<run setup.updateStat("mentalHealth", -5)>>
 			<<run $history.weeklyLog.push("You pushed too hard and he walked. Back to the apps (-5 Mental Health).")>>
 		<</if>>
-	<</link>> <span class="hint">[Charm check: $450–550/wk, or he walks]</span></li>
+	<</link>> <span class="hint">[Charm check: $470–500/wk, or he walks]</span></li>
 	<li><<link "Accept his offer as written" "EventRouter">>
-		<<set $paths.sugar.activePartner = true>><<set $paths.sugar.allowance = random(350, 420)>>
+		<<set $paths.sugar.activePartner = true>><<set $paths.sugar.searchProgress = 0>><<set $paths.sugar.allowance = random(425, 450)>>
 		<<run $history.weeklyLog.push("Accepted a sugar arrangement: " + setup.money($paths.sugar.allowance) + "/wk.")>>
-	<</link>> <span class="hint">[Safe: $350–420/wk]</span></li>
+	<</link>> <span class="hint">[Safe: $425–450/wk]</span></li>
 	<li><<link "Thank him and walk away—something feels off" "EventRouter">>
 		<<run setup.updateStat("boundaryIntegrity", 3)>>
 		<<run $history.weeklyLog.push("Walked away from a sugar offer that felt off (+3 Boundary Integrity).")>>

@@ -7,12 +7,12 @@ setup.pathData = {
 	fineArt:      { name: "Fine Art Modeling",       basePerBlock: 85,  payout: "bank",  needsSTI: false, minGear: null },
 	bottlePromo:  { name: "Bottle Girl / Promo",     basePerBlock: 115, payout: "split", needsSTI: false, minGear: null },
 	glamour:      { name: "Glamour & Boudoir",       basePerBlock: 145, payout: "bank",  needsSTI: false, minGear: null },
-	subscription: { name: "Subscription Creator",    basePerBlock: 65,  payout: "bank",  needsSTI: false, minGear: "ringLight" },
-	studioCam:    { name: "Adult Studio / Cam",      basePerBlock: 165, payout: "bank",  needsSTI: true,  minGear: null },
+	subscription: { name: "Subscription Creator",    basePerBlock: 65,  payout: "bank",  needsSTI: false, minGear: null, softGear: "ringLight" },
+	studioCam:    { name: "Adult Studio / Cam",      basePerBlock: 105, payout: "bank",  needsSTI: true,  minGear: null },
 	fetishAudio:  { name: "Fetish / Findom / Audio", basePerBlock: 120, payout: "bank",  needsSTI: false, minGear: null },
-	dancing:      { name: "Exotic Dancing",          basePerBlock: 160, payout: "cash",  needsSTI: false, minGear: "pleaserHeels" },
+	dancing:      { name: "Exotic Dancing",          basePerBlock: 115, payout: "cash",  needsSTI: false, minGear: "pleaserHeels" },
 	proDomme:     { name: "Pro-Domme Sessions",      basePerBlock: 225, payout: "cash",  needsSTI: false, minGear: "latexWardrobe" },
-	escorting:    { name: "Escort / Companionship",  basePerBlock: 300, payout: "cash",  needsSTI: true,  minGear: "burnerPhone" },
+	escorting:    { name: "Escort / Companionship",  basePerBlock: 200, payout: "cash",  needsSTI: true,  minGear: "burnerPhone" },
 	sugar:        { name: "Sugar Arrangement",       basePerBlock: 0,   payout: "cash",  needsSTI: false, minGear: null }
 };
 
@@ -51,13 +51,54 @@ setup.ensureActivePath = function () {
 setup.bankTaxRate = function () {
 	return State.variables.player.major === "business" ? 0.20 : 0.26; /* Business majors optimize deductions */
 };
-/* Reported (1099) income: lands in bank, counts toward YTD/FAFSA, accrues tax */
+/* Reported (1099) income: lands in bank, counts toward YTD/FAFSA, accrues tax.
+   While taxes are overdue, the IRS garnishes 50% of every deposit. */
 setup.earnToBank = function (amount, taxRate) {
 	const f = State.variables.finances;
 	const rate = taxRate === undefined ? setup.bankTaxRate() : taxRate;
-	f.bank += amount;
 	f.taxableIncomeYTD += amount;
 	f.taxesOwed += Math.round(amount * rate);
+	if (f.overdueTaxes > 0 && amount > 0) {
+		const seized = Math.min(f.overdueTaxes, Math.round(amount * 0.5));
+		f.overdueTaxes -= seized;
+		amount -= seized;
+		State.variables.history.weeklyLog.push("IRS garnishment took " + setup.money(seized) + " of a deposit.");
+	}
+	f.bank += amount;
+};
+
+/* Unreported cash income (tips, cash sessions, gifts). Tracked for lifestyle audits. */
+setup.earnCash = function (amount) {
+	const f = State.variables.finances;
+	f.cashStash += amount;
+	if (amount > 0) { f.unreportedCash += amount; }
+};
+
+/* --- PAY TUNING --- */
+setup.PAY_MULT_CAP = 1.75;
+setup.DANCE_FULL_BLOCKS = 3;     /* Thu–Sat; later blocks are dead weeknights */
+setup.DANCE_SLOW_RATE = 0.40;
+setup.DANCE_TIPOUT = 0.15;       /* DJ, bouncer, house mom */
+setup.DANCE_TOLL = { mental: 1, stamina: 2, readiness: 2 }; /* per block, on top of general wear */
+setup.ESCORT_MAX_BOOKINGS = 2;   /* screened clients a college town can supply per week */
+setup.ESCORT_HOTEL = 120;
+setup.ESCORT_TOLL = { mental: 6, fatigue: 10 }; /* per paid booking */
+
+/* Additive bonuses: body + rep + season, capped */
+setup.payMultiplier = function (pathKey, bodyMult, seasonMult) {
+	const p = State.variables.paths;
+	const upscale = pathKey === "dancing" && p.dancing.clubTier === "upscale" ? 0.15 : 0;
+	return Math.clamp(1.0 + (bodyMult - 1.0) + p[pathKey].rep * 0.004 + (seasonMult - 1.0) + upscale, 0.5, setup.PAY_MULT_CAP);
+};
+
+/* How many work blocks actually earn (as full-rate block equivalents) */
+setup.paidBlocks = function (pathKey, work) {
+	if (pathKey === "escorting") { return Math.min(work, setup.ESCORT_MAX_BOOKINGS); }
+	if (pathKey === "dancing") {
+		const full = Math.min(work, setup.DANCE_FULL_BLOCKS);
+		return full + (work - full) * setup.DANCE_SLOW_RATE;
+	}
+	return work;
 };
 
 /* --- WEEKLY WORK BLOCK ENGINE (Called inside setup.resolveWeek) --- */
@@ -94,17 +135,26 @@ setup.processWorkBlocks = function (plan, log) {
 		log.push("DMCA Scraper Protection billed -$100.");
 	}
 
-	/* 2. SUGAR ALLOWANCE + FRAGILITY (one benefactor = one point of failure) */
+	/* 2. SUGAR ALLOWANCE + EFFORT-BASED FRAGILITY */
 	const sugar = v.paths.sugar;
 	if (sugar.activePartner) {
-		if (random(1, 100) <= setup.SUGAR_FRAGILITY) {
+		const maintaining = pathKey === "sugar" && plan.work >= 2;
+		if (random(1, 100) <= (maintaining ? setup.SUGAR_RISK_MAINTAINED : setup.SUGAR_RISK_NEGLECTED)) {
 			sugar.activePartner = false;
 			sugar.allowance = 0;
+			sugar.weeksActive = 0;
+			sugar.searchProgress = 0;
 			setup.updateStat("mentalHealth", -8);
-			log.push("Your benefactor went quiet, then sent a polite goodbye. The arrangement is over (-8 Mental Health).");
+			log.push((maintaining ? "Out of nowhere, your benefactor" : "You'd been too busy to call back. Your benefactor")
+				+ " sent a polite goodbye. The arrangement is over (-8 Mental Health).");
 		} else {
-			f.cashStash += sugar.allowance;
+			setup.earnCash(sugar.allowance);
+			sugar.weeksActive += 1;
 			log.push("Sugar benefactor sent weekly allowance: +$" + sugar.allowance + " (Cash/Gifts).");
+			if (sugar.weeksActive % 4 === 0) {
+				setup.addLifestyleCreep(40);
+				log.push("A month of luxury dinners raised your spending baseline (+$40/mo lifestyle).");
+			}
 		}
 	}
 
@@ -132,14 +182,19 @@ setup.processWorkBlocks = function (plan, log) {
 		return;
 	}
 
-	/* 3b. SUGAR SEARCH: unpaid apps & coffee meet-and-greets until a match lands */
+	/* 3b. SUGAR: search funnel (with pity timer) or maintaining the arrangement */
 	if (pathKey === "sugar") {
 		plan.worked = true;
 		setup.updateStat("energy", -(plan.work * 4));
 		if (!sugar.activePartner) {
-			sugar.searchWeeks += 1;
-			setup.updateStat("readiness", -5);
-			log.push("Spent " + plan.work + " blocks on sugar apps and unpaid coffee meet-and-greets (search week " + sugar.searchWeeks + ").");
+			sugar.searchProgress += plan.work;
+			setup.earnCash(60);
+			setup.updateStat("readiness", -3);
+			log.push("Spent " + plan.work + " blocks on sugar apps and coffee meet-and-greets (+$60 in small gifts; search progress " + sugar.searchProgress + "/3).");
+		} else {
+			const ppm = plan.work * setup.SUGAR_PPM;
+			setup.earnCash(ppm);
+			log.push(plan.work >= 2 ? "Dinners and dates with your benefactor (+" + setup.money(ppm) + " in per-meet gifts)." : "Barely made time for your benefactor this week (+" + setup.money(ppm) + ").");
 		}
 		return;
 	}
@@ -152,15 +207,19 @@ setup.processWorkBlocks = function (plan, log) {
 		return;
 	}
 
-	/* 5. SEASONAL ECONOMY MULTIPLIER */
+	/* 5. SEASONAL ECONOMY MODIFIER */
 	let seasonMult = 1.0;
 	if (["homecoming", "halloween", "valentines"].includes(v.calendar.seasonTag)) seasonMult = 1.35;
 	if (v.calendar.seasonTag === "noSpendJan") seasonMult = 0.70;
 
-	/* 6. CALCULATE EARNINGS */
+	/* 6. CALCULATE EARNINGS — bonuses are ADDITIVE, capped at 1.75x */
 	const bodyMult = setup.getBodyMultiplier(pathKey);
-	const repBonus = 1 + (v.paths[pathKey].rep * 0.005);
-	let earned = Math.round(plan.work * meta.basePerBlock * bodyMult * seasonMult * repBonus);
+	const mult = setup.payMultiplier(pathKey, bodyMult, seasonMult);
+	let earned = Math.round(setup.paidBlocks(pathKey, plan.work) * meta.basePerBlock * mult);
+	if (meta.softGear && !v.body.gear[meta.softGear]) {
+		earned = Math.round(earned * 0.6);
+		log.push("Shooting without a " + setup.GEAR_LABELS[meta.softGear] + ": grainy, badly lit content earned 40% less.");
+	}
 
 	plan.worked = true; /* sessions & touch fatigue key off this */
 
@@ -168,15 +227,43 @@ setup.processWorkBlocks = function (plan, log) {
 	v.paths[pathKey].rep = Math.min(100, v.paths[pathKey].rep + plan.work);
 	setup.updateStat("energy", -(plan.work * 6));
 
-	/* Path-Specific Quirks */
+	/* Path-Specific Quirks & Friction */
 	if (pathKey === "dancing") {
-		const houseFee = 65 * Math.ceil(plan.work / 2);
+		let houseFee = 65 * Math.ceil(plan.work / 2);
+		if (v.paths.dancing.waivedFirstFee) { houseFee = 0; v.paths.dancing.waivedFirstFee = false; log.push("First week's house fee waived."); }
 		const variance = random(70, 140) / 100; /* Slow Tuesday vs. Packed Friday */
-		earned = Math.round((earned * variance) - houseFee);
+		const gross = earned * variance;
+		const tipOut = gross * setup.DANCE_TIPOUT;
+		earned = Math.round(gross - tipOut - houseFee);
+		/* Floor toll on top of general work wear (tunable below) */
+		setup.updateStat("mentalHealth", -setup.DANCE_TOLL.mental * plan.work);
+		setup.updateStat("stamina", -setup.DANCE_TOLL.stamina * plan.work);
+		setup.updateStat("readiness", -setup.DANCE_TOLL.readiness * plan.work);
+		log.push("Club tip-out (" + Math.round(setup.DANCE_TIPOUT * 100) + "%) and house fees: -" + setup.money(tipOut + houseFee) + ". Heels and drunk VIPs took their toll.");
 		if (earned < 0) {
 			f.cashStash += earned; /* Can actually lose money on house fees! */
 			log.push("Dead week at the club: house fees exceeded tips (" + setup.money(earned) + " Cash).");
 			return;
+		}
+	}
+
+	if (pathKey === "escorting") {
+		const bookings = setup.paidBlocks("escorting", plan.work);
+		const hotel = bookings * setup.ESCORT_HOTEL;
+		earned -= hotel;
+		setup.updateStat("mentalHealth", -setup.ESCORT_TOLL.mental * bookings); /* on top of general work wear */
+		setup.updateStat("touchFatigue", setup.ESCORT_TOLL.fatigue * bookings);
+		log.push(bookings + " screened booking" + (bookings === 1 ? "" : "s") + " (hotel rooms -" + setup.money(hotel) + ")"
+			+ (plan.work > bookings ? "; " + (plan.work - bookings) + " blocks went to unpaid screening, ads and travel." : "."));
+	}
+
+	if (pathKey === "studioCam") {
+		/* Total −4 MH/block = general work wear (−2) + live chat & trolls (−2) */
+		setup.updateStat("mentalHealth", -2 * plan.work);
+		const exposed = (v.body.gear.burnerPhone ? 0 : 1) + (v.body.gear.dmcaService ? 0 : 1);
+		if (exposed) {
+			setup.updateStat("opsec", -exposed);
+			log.push("Stream clips and cappers chipped at your privacy (-" + exposed + " OpSec; burner phone and DMCA service help).");
 		}
 	}
 
@@ -198,9 +285,16 @@ setup.addLifestyleCreep = function (monthlyDelta) {
 	State.variables.finances.lifestyleBaseline += monthlyDelta;
 };
 
-/* --- QUARTERLY TAXES, IRS ENFORCEMENT & FAFSA --- */
+/* --- QUARTERLY TAXES, IRS ENFORCEMENT, CASH AUDITS & FAFSA --- */
 setup.FAFSA_LIMIT = 14000;
-setup.SUGAR_FRAGILITY = 13; /* % chance per week an arrangement ends */
+setup.SUGAR_RISK_MAINTAINED = 5;  /* % weekly breakup chance with 2+ blocks of upkeep */
+setup.SUGAR_RISK_NEGLECTED = 22;  /* % with 0–1 blocks */
+setup.SUGAR_PPM = 85;             /* per-meet gift per maintenance block, on top of allowance */
+setup.IRS_MIN_OVERDUE = 300;
+setup.IRS_PENALTY = 0.15;
+setup.AUDIT_CASH_THRESHOLD = 4000;
+setup.AUDIT_BACKTAX = 0.22;
+
 setup.checkQuarterlyFinances = function (log) {
 	const v = State.variables;
 	const f = v.finances;
@@ -213,28 +307,46 @@ setup.checkQuarterlyFinances = function (log) {
 		log.push("FAFSA ALERT: 1099 income exceeded aid limits! Monthly costs jumped +$350.");
 	}
 
-	/* Quarterly due warning (Weeks 8, 16, 24, 32) */
+	/* Quarter closes (Weeks 8, 16, 24, 32): unpaid tax becomes overdue */
 	if (wk % 8 === 0 && f.taxesOwed > 0) {
-		log.push("TAX DEADLINE THIS WEEK: Pay " + setup.money(f.taxesOwed) + " in the Banking Menu before next Sunday or face IRS penalties!");
+		f.overdueTaxes += f.taxesOwed;
+		f.taxesOwed = 0;
+		log.push("QUARTER CLOSED: " + setup.money(f.overdueTaxes) + " in taxes is now OVERDUE. Pay it in the Banking Menu before you lock next week's schedule, or the IRS acts.");
 	}
 
 	/* Enforcement one week later (Weeks 9, 17, 25, 33) */
-	if (wk > 1 && (wk - 1) % 8 === 0 && f.taxesOwed > 200) {
-		const penalty = Math.round(f.taxesOwed * 0.12);
-		f.taxesOwed += penalty;
+	if (wk > 1 && (wk - 1) % 8 === 0 && f.overdueTaxes > setup.IRS_MIN_OVERDUE) {
+		const penalty = Math.round(f.overdueTaxes * setup.IRS_PENALTY);
+		f.overdueTaxes += penalty;
 		setup.updateStat("mentalHealth", -12);
-		setup.updateStat("opsec", -8); /* IRS notices go to the permanent/parents' address */
-		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " added to Taxes Owed; warning letter mailed home (-8 OpSec, -12 Mental Health).");
-
-		/* Severe delinquency: bank levy */
-		if (f.taxesOwed > 2500 && f.bank > 0) {
-			const seized = Math.min(f.bank, Math.round(f.taxesOwed * 0.5));
+		setup.updateStat("opsec", -12); /* certified IRS mail to the parents' address */
+		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " (15%). Certified letter mailed home (-12 OpSec, -12 Mental Health).");
+		const seized = Math.min(Math.max(0, f.bank), f.overdueTaxes);
+		if (seized > 0) {
 			f.bank -= seized;
-			f.taxesOwed -= seized;
-			setup.updateStat("mentalHealth", -15);
-			log.push("IRS BANK LEVY: " + setup.money(seized) + " automatically garnished from your checking account!");
+			f.overdueTaxes -= seized;
+			log.push("IRS BANK LEVY: " + setup.money(seized) + " seized from checking.");
+		}
+		if (f.overdueTaxes > 0) {
+			log.push("Still owe " + setup.money(f.overdueTaxes) + " overdue: 50% of future bank deposits will be garnished until it's cleared.");
 		}
 	}
+
+	/* Lifestyle audit (monthly): living on far more cash than you report */
+	if (wk % 4 === 0 && f.unreportedCash > setup.AUDIT_CASH_THRESHOLD && f.unreportedCash > f.taxableIncomeYTD) {
+		const backTax = Math.round(f.unreportedCash * setup.AUDIT_BACKTAX);
+		f.taxesOwed += backTax;
+		f.taxableIncomeYTD += f.unreportedCash;
+		f.unreportedCash = 0;
+		setup.updateStat("opsec", -15);
+		log.push("LIFESTYLE AUDIT: your spending doesn't match your reported income. Back-tax bill " + setup.money(backTax) + " (-15 OpSec). The cash now counts as reported income.");
+	}
+};
+
+/* Total the player can pay right now in the Banking Menu */
+setup.taxesDue = function () {
+	const f = State.variables.finances;
+	return f.taxesOwed + f.overdueTaxes;
 };
 
 /* --- BANKING & GEAR MENU CATALOG (same shape as setup.BODY_SERVICES) --- */
@@ -258,6 +370,7 @@ setup.BANK_SERVICES = [
 	  apply: v => {
 		if (v.finances.cashStash < 300) { return { warn: "Not enough Cash Stash." }; }
 		v.finances.cashStash -= 300;
+		v.finances.unreportedCash = Math.max(0, v.finances.unreportedCash - 300);
 		setup.earnToBank(300, 0.25);
 		return "Deposited $300 cleanly as freelance income (+$75 tax liability, zero OpSec risk).";
 	  } },
@@ -271,13 +384,17 @@ setup.BANK_SERVICES = [
 		return { warn: "Deposited $800 directly. Bank flagged unusual cash volume—risks audit & family questions (-10 OpSec)." };
 	  } },
 	{ id: "payTaxes", section: "cash", cost: 0,
-	  label: v => "Pay Quarterly Taxes (" + setup.money(v.finances.taxesOwed) + " from Bank)",
-	  available: v => v.finances.taxesOwed > 0,
+	  label: v => "Pay Taxes (" + setup.money(setup.taxesDue()) + (v.finances.overdueTaxes > 0 ? ", " + setup.money(v.finances.overdueTaxes) + " OVERDUE" : "") + " from Bank)",
+	  available: () => setup.taxesDue() > 0,
 	  apply: v => {
-		if (v.finances.bank < v.finances.taxesOwed) { return { warn: "Not enough Bank balance—deposit cash or earn digital payouts first!" }; }
-		v.finances.bank -= v.finances.taxesOwed;
-		v.finances.taxesOwed = 0;
-		return "Quarterly 1099 taxes paid in full!";
+		const f = v.finances;
+		const pay = Math.min(Math.max(0, f.bank), setup.taxesDue());
+		if (pay <= 0) { return { warn: "No money in the bank—deposit cash or earn digital payouts first!" }; }
+		const overdue = Math.min(pay, f.overdueTaxes);
+		f.overdueTaxes -= overdue;
+		f.taxesOwed -= pay - overdue;
+		f.bank -= pay;
+		return setup.taxesDue() > 0 ? { warn: "Paid " + setup.money(pay) + " (overdue first). Still owe " + setup.money(setup.taxesDue()) + "." } : "Taxes paid in full!";
 	  } },
 
 	/* 2. Gear & OpSec Tech Stack (write-offs = 25% of cost) */

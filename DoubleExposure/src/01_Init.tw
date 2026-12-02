@@ -43,12 +43,14 @@
 
 /* --- 3. FINANCES, TAXES & LIFESTYLE CREEP --- */
 <<set $finances = {
-	bank: 450,             /* Digital account (pays tuition/online rent) */
-	cashStash: 100,        /* Physical cash (from dancing/escorting) */
+	bank: 320,             /* Digital account (pays tuition/online rent) */
+	cashStash: 40,         /* Physical cash (from dancing/escorting) */
 	rentMonthly: 850,
 	lifestyleBaseline: 300,/* Extra monthly spending (grows with Lifestyle Creep) */
 	taxableIncomeYTD: 0,   /* 1099 income tracked for Taxes & FAFSA */
-	taxesOwed: 0,
+	taxesOwed: 0,          /* This quarter's estimated tax */
+	overdueTaxes: 0,       /* Unpaid from closed quarters: penalties, levies, 50% garnishment */
+	unreportedCash: 0,     /* Cash income never deposited cleanly — triggers lifestyle audits */
 	fafsaAidActive: true,  /* Threatened if taxableIncomeYTD gets too high */
 	backlogCount: 0        /* Pre-shot photo/video sets for sick/recovery weeks */
 }>>
@@ -103,9 +105,9 @@
 	glamour:      { active: false, rep: 0 },
 	subscription: { active: false, rep: 0, subs: 0, shadowbanned: false },
 	studioCam:    { active: false, rep: 0 },
-	dancing:      { active: false, rep: 0, clubTier: "local" }, /* "local" vs "upscale" */
+	dancing:      { active: false, rep: 0, clubTier: "local", invited: false, waivedFirstFee: false }, /* "local" vs "upscale" */
 	escorting:    { active: false, rep: 0, regulars: 0 },
-	sugar:        { active: false, rep: 0, allowance: 0, activePartner: false, searchWeeks: 0 },
+	sugar:        { active: false, rep: 0, allowance: 0, activePartner: false, searchProgress: 0, weeksActive: 0 },
 	fetishAudio:  { active: false, rep: 0 },
 	proDomme:     { active: false, rep: 0 },
 	bottlePromo:  { active: false, rep: 0 }
@@ -125,6 +127,7 @@
 	roommateKnows: false,
 	mentorUnlocked: false,
 	mentorTrust: 0,
+	mentorLastCoffee: null,
 	collaborators: [],     /* Populated via setup.addCollaborator(...) */
 	pendingCollabId: null  /* Set by the Network menu; plays as this week's first scene */
 }>>

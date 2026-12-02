@@ -3,6 +3,7 @@
    ===================================================================== */
 
 setup.BASE_BLOCKS = 21;
+setup.REST = { energyPerBlock: 3, energyCap: 18, mentalPerBlock: 3, mentalCap: 15 }; /* diminishing returns */
 setup.ALLNIGHTER_BLOCKS = 3;
 
 setup.PLAN_CATEGORIES = [
@@ -94,6 +95,12 @@ setup.resolveWeek = function (plan) {
 	const log = [];
 	v.history.weeklyLog = [];
 
+	/* 0. WEEK 1: SYLLABUS & LAB FEES */
+	if (v.calendar.week === 1) {
+		setup.charge(220);
+		log.push("Syllabus week: textbooks, course software codes and a lab kit (-$220).");
+	}
+
 	/* 1. SLEEP & DIET EFFECTS */
 	if (plan.allNighters) {
 		setup.updateStat("energy", -20);
@@ -147,8 +154,8 @@ setup.resolveWeek = function (plan) {
 		log.push("Hit the gym " + plan.gym + "x (+" + plan.gym * 3 + " Stamina).");
 	}
 	if (plan.rest > 0) {
-		setup.updateStat("energy", Math.min(18, plan.rest * 3));
-		setup.updateStat("mentalHealth", Math.min(15, plan.rest * 3));
+		setup.updateStat("energy", Math.min(setup.REST.energyCap, plan.rest * setup.REST.energyPerBlock));
+		setup.updateStat("mentalHealth", Math.min(setup.REST.mentalCap, plan.rest * setup.REST.mentalPerBlock));
 	} else {
 		setup.updateStat("mentalHealth", -12);
 		log.push("Zero downtime scheduled—burnout creeping in (-12 Mental Health).");

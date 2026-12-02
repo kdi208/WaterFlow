@@ -1,0 +1,68 @@
+:: Event_PoachedByClubManager
+<h3>The VIP Hallway Offer</h3>
+<p>It’s 2:15 AM after a grueling bottle-service shift. Your feet ache, you made decent tips—and you’re still short on next week's rent. As you’re wiping down a tray by the service bar, the club’s sister-lounge manager leans against the doorway, sizing up your heels and polished look.</p>
+<p><em>"You carry yourself way better than half the girls on my floor,"</em> he says, sliding a card across the counter. <em>"Why hustle $12 drinks all night when you could clear three times that on our VIP stage? Skip the cattle-call audition—come in Thursday night and I’ll waive your first house fee."</em></p>
+<ul class="choices">
+	<li><<link "Accept the shortcut and unlock Exotic Dancing" "EventRouter">>
+		<<run setup.unlockPath("dancing")>>
+		<<set $paths.dancing.waivedFirstFee = true>>
+		<<set $player.activePath = "dancing">>
+		<<if !$network.mentorUnlocked>><<set $network.mentorUnlocked = true>><<set $network.mentorTrust = Math.max($network.mentorTrust, 10)>><</if>>
+		<<run $history.weeklyLog.push("Poached to the VIP stage: Exotic Dancing unlocked, first house fee waived. A veteran dancer, " + setup.MENTOR_NAME + ", takes you under her wing.")>>
+	<</link>> <span class="hint">[Unlocks Dancing now, waives first house fee, meets the Veteran Mentor]</span></li>
+	<li><<link "Take the card 'just in case,' but stick to Bottle Service for now" "EventRouter">>
+		<<set $paths.dancing.invited = true>>
+		<<run setup.updateStat("boundaryIntegrity", 5)>>
+		<<run $history.weeklyLog.push("Kept the club manager's card—you can skip the audition later (+5 Boundary Integrity).")>>
+	<</link>> <span class="hint">[Keeps the door open without rushing in, +5 Boundary Integrity]</span></li>
+	<li><<link "Turn him down flat—nightlife waitressing is your hard line" "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 10)>>
+		<<run $history.weeklyLog.push("Turned down the VIP stage (+10 Boundary Integrity).")>>
+	<</link>> <span class="hint">[+10 Boundary Integrity]</span></li>
+</ul>
+
+:: Event_PoachedGlamourScout
+/* DRAFT */
+<h3>"Have You Ever Shot Boudoir?"</h3>
+<p>The photographer packing up after the session lingers. <em>"You hold a pose like a pro and you take direction better than half my paid models. I shoot boudoir for a studio downtown—tasteful, well paid, your limits in writing. Want to test?"</em></p>
+<ul class="choices">
+	<li><<link "Say yes to the test shoot" "EventRouter">>
+		<<run setup.unlockPath("glamour")>>
+		<<run $history.weeklyLog.push("Scouted for boudoir work: Glamour & Boudoir unlocked.")>>
+	<</link>> <span class="hint">[Unlocks Glamour & Boudoir]</span></li>
+	<li><<link "Not yet—maybe after midterms" "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 4)>>
+	<</link>> <span class="hint">[+4 Boundary Integrity; you can still find a contact later]</span></li>
+</ul>
+
+:: Event_PoachedByStudioAgency
+/* DRAFT */
+<h3>The Agency DM</h3>
+<p>A verified agency account slides into your creator inbox: <em>"Love your page. Our studio is booking new talent—private cam rooms, security on site, payouts weekly. Your numbers say you're ready. Call?"</em></p>
+<<if !$body.gear.burnerPhone>><p class="warn">The message landed on your personal phone. You make a note to fix that.</p><</if>>
+<ul class="choices">
+	<li><<link "Take the call and sign on" "EventRouter">>
+		<<run setup.unlockPath("studioCam")>>
+		<<run $history.weeklyLog.push("Signed with a cam studio: Adult Studio / Cam unlocked (needs a valid STI panel to work).")>>
+	<</link>> <span class="hint">[Unlocks Adult Studio / Cam]</span></li>
+	<li><<link "Stay independent" "EventRouter">>
+		<<run setup.updateStat("selfPerception", 3)>>
+	<</link>> <span class="hint">[+3 Self-Perception]</span></li>
+</ul>
+
+:: Event_PoachedBySugarVIP
+/* DRAFT */
+<h3>The Card on the Tray</h3>
+<p>At the end of the night, the quiet man from table nine leaves a 40% tip and a card with only a phone number on it. On the back: <em>"I'd like to take you to dinner. No expectations you don't set. I'm generous with people I enjoy."</em></p>
+<ul class="choices">
+	<li><<link "Text him. Set terms before dinner." "EventRouter">>
+		<<run setup.unlockPath("sugar")>>
+		<<set $paths.sugar.activePartner = true>>
+		<<set $paths.sugar.allowance = random(425, 500)>>
+		<<set $paths.sugar.searchProgress = 0>>
+		<<run $history.weeklyLog.push("A VIP became your benefactor: Sugar arrangement at " + setup.money($paths.sugar.allowance) + "/wk. Give it 2+ work blocks to keep it alive.")>>
+	<</link>> <span class="hint">[Unlocks Sugar with an active arrangement]</span></li>
+	<li><<link "Keep the tip. Toss the card." "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 5)>>
+	<</link>> <span class="hint">[+5 Boundary Integrity]</span></li>
+</ul>

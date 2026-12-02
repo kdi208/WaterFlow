@@ -47,12 +47,11 @@
 
 <div class="alert-box">
 	<strong>Step 3: Where Do You Start?</strong><br>
-	<em>(You can explore or pivot to any of the 10 paths later from your Monday Planner.)</em><br>
+	<em>(Only open-entry work is available on day one. Better-paying paths need contacts, a mentor—or getting noticed.)</em><br>
 	<<listbox "$player.activePath">>
 		<<option "Fine Art / Figure Modeling (Safe, Hourly, Daytime)" "fineArt">>
 		<<option "Bottle Girl / Promo (100% Legal Nightlife Gateway)" "bottlePromo">>
-		<<option "Glamour & Boudoir Modeling (Agency / Freelance)" "glamour">>
-		<<option "Subscription Creator (High Autonomy, Starts With a Ring Light)" "subscription">>
+		<<option "Subscription Creator (High Autonomy; weak until you buy a Ring Light)" "subscription">>
 		<<option "Fetish / Findom / Audio (Faceless, High OpSec)" "fetishAudio">>
 	<</listbox>>
 </div>
@@ -68,7 +67,6 @@
 		<<run setup.applyFramePreset($body.frame.preset)>>
 		<<set settings.heatLevel = _heat>><<run Setting.save()>>
 		<<run setup.unlockPath($player.activePath)>>
-		<<if $player.activePath === "subscription">><<set $body.gear.ringLight = true>><</if>>
 		<<run setup.validateState()>>
 		<<goto "WeeklyPlanner">>
 	<</if>>
@@ -123,7 +121,9 @@
 		• <strong>Goal:</strong> <<= setup.money(setup.getTotalMoney())>> / <<= setup.money($player.goalAmount)>><br>
 		• <strong>Rent:</strong> <<= setup.money($finances.rentMonthly)>>/mo<br>
 		• <strong>Lifestyle Creep:</strong> <<= setup.money($finances.lifestyleBaseline)>>/mo<br>
-		• <strong>Taxes Owed:</strong> <span class="warn"><<= setup.money($finances.taxesOwed)>></span><br>
+		• <strong>Taxes This Quarter:</strong> <span class="warn"><<= setup.money($finances.taxesOwed)>></span><br>
+		<<if $finances.overdueTaxes > 0>>• <strong class="danger">OVERDUE:</strong> <span class="danger"><<= setup.money($finances.overdueTaxes)>></span><br><</if>>
+		<<if $finances.unreportedCash > 2000>>• <strong>Unreported cash:</strong> <span class="warn"><<= setup.money($finances.unreportedCash)>></span> <span class="subtext">(audit risk)</span><br><</if>>
 		• <strong>1099 YTD:</strong> <<= setup.money($finances.taxableIncomeYTD)>><br>
 		• <strong>FAFSA Aid:</strong> <<if $finances.fafsaAidActive>>Active<<else>><span class="warn">Lost</span><</if>>
 	</div>
