@@ -1,0 +1,19 @@
+:: Start
+<<nobr>>
+<h2>Double Exposure — Schema Inspector</h2>
+<p><em>Temporary start screen for System 1. Replaced by the Prologue in System 6.</em></p>
+
+<<set _meta = setup.getWeekMeta($calendar.week)>>
+<p><b>Week $calendar.week</b> — _meta.label ($calendar.semester / $calendar.seasonTag)<br>
+<b>$player.name</b> (persona “$player.persona”), age $player.age, $player.major major<br>
+Cash: $<<= setup.getTotalMoney()>> (bank $finances.bank / stash $finances.cashStash)<br>
+OpSec: $stats.opsec / <<= setup.getOpSecCap()>> cap · GPA: $stats.gpa · Energy: $stats.energy</p>
+<</nobr>>
+
+<<link "Test: −50 Energy (clamps at 0)">><<run setup.updateStat("energy", -50)>><<goto "Start">><</link>>
+<<link "Test: +1.0 GPA (clamps at 4.0)">><<run setup.updateStat("gpa", 1)>><<goto "Start">><</link>>
+<<link "Test: get 3 tattoos (OpSec cap drops)">><<set $body.mods.tattoos += 3>><<run setup.validateState()>><<goto "Start">><</link>>
+<<link "Test: advance week">><<set $calendar.week = Math.min($calendar.week + 1, setup.TOTAL_WEEKS)>><<run setup.syncCalendar()>><<goto "Start">><</link>>
+<<link "Test: meet a photographer">><<run setup.addCollaborator("jules", "Jules", "photographer", 40, 70, 60, 80)>><<goto "Start">><</link>>
+
+<details><summary>Raw state</summary><pre><<= JSON.stringify({player:$player, stats:$stats, finances:$finances, calendar:$calendar, network:$network}, null, 2)>></pre></details>
