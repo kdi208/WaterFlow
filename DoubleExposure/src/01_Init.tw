@@ -37,7 +37,8 @@
 	readiness: 80,         /* Physical Readiness (skin, rest, grooming) */
 	selfPerception: 70,    /* Body confidence & mirror resilience */
 	stamina: 50,           /* Athletic endurance (pole, static holds, heels) */
-	dependency: 0          /* Hidden counter for substance/coping habits */
+	dependency: 0,         /* Hidden counter for substance/coping habits */
+	touchFatigue: 0        /* Builds with in-person/marathon work; numbs personal intimacy */
 }>>
 
 /* --- 3. FINANCES, TAXES & LIFESTYLE CREEP --- */
@@ -56,8 +57,9 @@
 <<set $body = {
 	brand: "natural",      /* "natural", "girlNextDoor", "highGlam", "alt", "luxury", "domme" */
 	frame: Object.assign({ preset: "canon" }, clone(setup.FRAME_PRESETS.canon.measurements)), /* Comp card (see BodyFrame.js) */
-	skinTone: "olive",     /* "light", "olive", "brown", "deep" — affects laser sessions/cost */
-	hairColor: "darkBrown",/* "darkBrown", "black", "blonde", "red" */
+	skinTone: "light",     /* "light", "olive", "brown", "deep" — affects laser sessions/cost */
+	hairColor: "darkBrown",/* "darkBrown", "black", "blonde", "red" (body hair) */
+	anatomyTag: "innie",   /* Comp card detail for prose; never mechanical */
 	hair: {
 		method: "shaving", /* "shaving", "waxing", "laser", "natural" */
 		status: "smooth",  /* "smooth", "stubble", "natural" */
@@ -103,7 +105,7 @@
 	studioCam:    { active: false, rep: 0 },
 	dancing:      { active: false, rep: 0, clubTier: "local" }, /* "local" vs "upscale" */
 	escorting:    { active: false, rep: 0, regulars: 0 },
-	sugar:        { active: false, rep: 0, allowance: 0, activePartner: false },
+	sugar:        { active: false, rep: 0, allowance: 0, activePartner: false, searchWeeks: 0 },
 	fetishAudio:  { active: false, rep: 0 },
 	proDomme:     { active: false, rep: 0 },
 	bottlePromo:  { active: false, rep: 0 }
@@ -134,7 +136,14 @@
 	weeklyLog: []          /* Summary bullet points shown every Sunday night */
 }>>
 
-/* --- 9. WEEKLY LOOP & UI STATE --- */
+/* --- 9. PERSONAL LIFE (kept separate from work) --- */
+<<set $personal = {
+	romance: 0,            /* 0 none, 1 dating Jordan */
+	partnerKnows: false
+}>>
+
+/* --- 10. WEEKLY LOOP & UI STATE --- */
+<<set $scene = null>>       /* Active 3-beat intimate session (see IntimacyAndScenes.js) */
 <<set $draftPlan = null>>   /* The Monday plan being edited (survives trips to the menus) */
 <<set $currentPlan = null>> /* The locked plan for the week in progress */
 <<set $eventQueue = []>>    /* Storylet passages still to play this week */

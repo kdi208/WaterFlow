@@ -4,6 +4,13 @@
 <p>You’re 21, sharp, and ready to look at options most people only whisper about—on your own terms.</p>
 
 <div class="alert-box">
+	<strong>Content</strong><br>
+	<span class="subtext">Double Exposure is for adults (18+). It deals with sex work, body image and financial pressure. All characters are adults.</span><br>
+	Intimate scene detail: <<listbox "_heat">><<optionsfrom setup.heatOptions()>><</listbox>>
+	<span class="hint">Choices and outcomes are identical at every level. Change it any time under Settings.</span>
+</div>
+
+<div class="alert-box">
 	<strong>Step 1: Identity & Major</strong><br>
 	Your Real Name: <<textbox "$player.name" $player.name>><br>
 	Your Stage / Persona Name: <<textbox "$player.persona" $player.persona>><br><br>
@@ -27,7 +34,7 @@
 </div>
 
 <details class="alert-box customize">
-	<summary><strong>Customize Frame, Skin Tone & Hair Color</strong> <span class="subtext">(optional — default is the Canon build: 5'9", athletic)</span></summary>
+	<summary><strong>Customize Frame, Skin Tone & Hair Color</strong> <span class="subtext">(optional — default is the Canon build: 5'9", athletic, light skin, dark brown hair)</span></summary>
 	<p>Body Frame:
 	<<listbox "$body.frame.preset" autoselect>><<optionsfrom setup.optionsMap(setup.FRAME_PRESETS, p => p.label)>><</listbox>></p>
 	<ul class="subtext">
@@ -59,6 +66,7 @@
 	<<else>>
 		<<set $player.goalType = $player.goalAmount === 8000 ? "relocate" : "debt">>
 		<<run setup.applyFramePreset($body.frame.preset)>>
+		<<set settings.heatLevel = _heat>><<run Setting.save()>>
 		<<run setup.unlockPath($player.activePath)>>
 		<<if $player.activePath === "subscription">><<set $body.gear.ringLight = true>><</if>>
 		<<run setup.validateState()>>
@@ -93,10 +101,14 @@
 	<details class="comp-card"><summary class="subtext">Comp card</summary><div class="hud-list">
 		Frame: <<= setup.FRAME_PRESETS[$body.frame.preset].label>><br>
 		Skin: <<= setup.SKIN_TONES[$body.skinTone]>> · Hair: <<= setup.HAIR_COLORS[$body.hairColor]>><br>
-		Thigh <<= setup.fmtInches($body.frame.thigh)>> · Wrist <<= setup.fmtInches($body.frame.wrist)>> · Ankle <<= setup.fmtInches($body.frame.ankle)>> · Neck <<= setup.fmtInches($body.frame.neck)>>
+		Band <<= setup.fmtInches($body.frame.band)>> · High hip <<= setup.fmtInches($body.frame.highHip)>> · Shoulders <<= setup.fmtInches($body.frame.shoulders)>><br>
+		Neck <<= setup.fmtInches($body.frame.neck)>> · Arms <<= setup.fmtInches($body.frame.arms)>> · Wrist <<= setup.fmtInches($body.frame.wrist)>><br>
+		Upper thigh <<= setup.fmtInches($body.frame.upperThigh)>> · Mid thigh <<= setup.fmtInches($body.frame.midThigh)>><br>
+		Calves <<= setup.fmtInches($body.frame.calves)>> · Ankle <<= setup.fmtInches($body.frame.ankle)>> · Anatomy: $body.anatomyTag
 	</div></details>
 	<<meter "Physical Readiness" $stats.readiness>>
 	<<meter "Body Confidence" $stats.selfPerception>>
+	<<meter "Touch Fatigue" $stats.touchFatigue "fatigue">>
 	<div class="hud-list">
 		• <strong>Hair:</strong> $body.hair.method ($body.hair.status)<br>
 		• <strong>Nails:</strong> $body.nails.style <<if $body.nails.daysLeft > 0>>($body.nails.daysLeft d)<</if>><br>

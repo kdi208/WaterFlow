@@ -67,7 +67,6 @@ YTD Reported Income: <<= setup.money($finances.taxableIncomeYTD)>> | <strong>Tax
 			<<button "Unlock & Enter This Path" "WeeklyPlanner">>
 				<<run setup.unlockPath(_key)>>
 				<<set $player.activePath = _key>>
-				<<if _key === "sugar">><<set $paths.sugar.activePartner = true>><<set $paths.sugar.allowance = 450>><</if>>
 			<</button>>
 		<</if>>
 	</li>

@@ -1,0 +1,78 @@
+:: Session_Start [nobr]
+/* BEAT 1 — Setup, safety & boundary check */
+<<if !$scene>><<run setup.startSession()>><</if>>
+<<set _prof = setup.SESSION_PROFILES[$scene.path]>>
+<h3>_prof.title — Setup</h3>
+<<if $scene.mode === "camera">>
+	<p>You set up in _prof.venue. Phone on Do Not Disturb, door locked, playlist queued. Before you hit record, there's prep to decide on.</p>
+	<p><label><<checkbox "$scene.prepSafety" false true autocheck>> Scrub the frame: hide mail, posters, dorm landmarks <span class="hint">[−3 Energy; protects you if things go sideways]</span></label><br>
+	<label><<checkbox "$scene.prepQuality" false true autocheck>> Dial in lighting and test the angles <span class="hint">[−3 Energy, +Quality]</span></label></p>
+<<else>>
+	<p>You arrive at _prof.venue ten minutes early, the way you always do now.</p>
+	<p><label><<checkbox "$scene.prepSafety" false true autocheck>> Restate terms and limits up front—out loud, before anything starts <span class="hint">[−3 Energy; makes boundary redirects likelier to work]</span></label><br>
+	<label><<checkbox "$scene.prepQuality" false true autocheck>> Text your safety buddy the location and check-in time <span class="hint">[−3 Energy, +Quality: you relax when someone knows where you are]</span></label></p>
+<</if>>
+<p><strong>Pacing:</strong></p>
+<ul class="choices">
+	<li><<link "Warm up slowly and settle in" "Session_Perform">><<run setup.setPacing(true)>><</link>> <span class="hint">[−5 Energy, +Readiness, +Quality]</span></li>
+	<li><<link "Jump straight in—you have a 4 PM seminar" "Session_Perform">><<run setup.setPacing(false)>><</link>> <span class="hint">[Saves time; higher risk of physical trouble]</span></li>
+</ul>
+
+:: Session_Perform [nobr]
+/* BEAT 2 — Performance style */
+<<set _prof = setup.SESSION_PROFILES[$scene.path]>>
+<h3>_prof.title — Performance</h3>
+<<bodyCallbacks>>
+<p><strong>How do you approach this?</strong></p>
+<ul class="choices">
+<<for _key, _st range setup.PERFORM_STYLES>><<capture _key _st>>
+	<li><<link _st.label "Session_Curveball">><<run setup.setStyle(_key)>><</link>> <span class="hint">[_st.hint]</span></li>
+<</capture>><</for>>
+</ul>
+
+:: Session_Curveball [nobr]
+/* BEAT 2 prose + BEAT 3 curveball */
+<<set _prof = setup.SESSION_PROFILES[$scene.path]>>
+<h3>_prof.title</h3>
+<p><<= setup.sceneProse("perform." + $scene.mode + "." + $scene.style)>></p>
+<<if $stats.stamina < 35>><p class="warn">Thirty minutes in, your calves and lower back start trembling—low gym conditioning is catching up to you.</p><</if>>
+<div class="alert-box"><strong>Curveball:</strong> <<= setup.curveballText()>></div>
+<ul class="choices">
+<<for _opt range setup.curveballOptions()>><<capture _opt>>
+	<li><<link _opt.label "Session_Aftermath">><<run setup.chooseCurveball(_opt.i)>><</link>> <span class="hint">[_opt.hint]</span></li>
+<</capture>><</for>>
+</ul>
+
+:: Session_Aftermath [nobr]
+/* BEAT 3 — Wrap & decompression */
+<<set _prof = setup.SESSION_PROFILES[$scene.path]>>
+<<set _pay = setup.settleSession()>>
+<h3>_prof.title — Wrap</h3>
+<<for _n range $scene.notes>><p>_n</p><</for>>
+<p>You earned <strong><<= setup.money(_pay.earned)>></strong> _pay.where.</p>
+<<if setup.heat() !== "fade">><p class="subtext">The room is quiet again. You catch your reflection—makeup a little smudged, hair everywhere—and for a second you can't tell which name she answers to.</p><</if>>
+<ul class="choices">
+	<li><<link "Aftercare: shower, stretch, water, log the money, sleep" "EventRouter">><<run setup.decompress(true)>><</link>> <span class="hint">[+5 Mental Health, +3 Energy, −Touch Fatigue]</span></li>
+	<<if $scene.mode === "camera">>
+		<li><<link "Straight into editing while you're still wired" "EventRouter">><<run setup.decompress(false)>><</link>> <span class="hint">[+1 Backlog set, −8 Energy, −3 Mental Health]</span></li>
+	<<else>>
+		<li><<link "Skip it—straight to the library to make your deadline" "EventRouter">><<run setup.decompress(false)>><</link>> <span class="hint">[+0.02 GPA, −5 Mental Health, +Touch Fatigue]</span></li>
+	<</if>>
+</ul>
+
+:: Session_Widgets [widget nobr]
+<<widget "bodyCallbacks">>
+	<p class="body-callbacks">
+	<<if $body.hair.status === "smooth">>
+		Smooth skin catches the warm light cleanly, making framing effortless.
+	<<elseif $body.hair.status === "stubble">>
+		You angle things slightly wider to hide two-day regrowth—you'll need extra retouching later.
+	<<else>>
+		Your natural <<= setup.HAIR_COLORS[$body.hairColor].toLowerCase()>> body hair is part of the look now; your niche audience loves it, and it saved you an hour of prep.
+	<</if>>
+	<<if $body.nails.style === "acrylic">> Your long acrylics click against everything—a small, deliberate bit of theater.<<elseif $body.nails.style === "gel">> Fresh gel nails catch the light.<</if>>
+	<<if $body.mods.implants && $body.mods.recoveryWeeks === 0>> Your fuller silhouette fills out the structured corset effortlessly.<</if>>
+	<<if $body.bloated>> You're a little bloated from a week of takeout and keep adjusting to hide it.<</if>>
+	<<if $stats.touchFatigue >= 60>> <span class="warn">Lately, being touched—even by the air conditioning—feels like static.</span><</if>>
+	</p>
+<</widget>>

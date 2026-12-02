@@ -1,0 +1,58 @@
+:: Event_FrameCanonSlim
+<h3>The Tape Measure Critique</h3>
+<p>After wrapping a casting shoot, the booking coordinator pulls out a measuring tape and taps her pen against your comp card. <em>"Look, at <<= setup.fmtHeight($body.frame.heightIn)>> you have killer height and proportions,"</em> she says, glancing at the <<= setup.fmtInches($body.frame.waist)>> waist on the card. <em>"The camera loves you—but for our summer swimwear roster, the client wants sub-28 inches. Tighten up before next month."</em></p>
+<ul class="choices">
+	<li><<link "Push back: \"I'm athletic and healthy—book me for commercial and fitness as-is.\"" "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 8)>>
+		<<run setup.updateStat("selfPerception", 6)>>
+		<<set $paths[$player.activePath].rep = Math.max(0, $paths[$player.activePath].rep - 5)>>
+		<<run $history.weeklyLog.push("Pushed back on the agency's waist demand (+8 Boundary Integrity, -5 Rep).")>>
+	<</link>> <span class="hint">[+Boundary Integrity, +Self-Perception, slight agency friction]</span></li>
+	<li><<link "Internalize the pressure and promise to cut hard next week" "EventRouter">>
+		<<run setup.updateStat("selfPerception", -12)>>
+		<<run setup.updateStat("mentalHealth", -8)>>
+		<<set $body.diet = "restricting">>
+		<<run $history.weeklyLog.push("Took the agency's critique to heart and switched to crash-cutting (-12 Self-Perception).")>>
+	<</link>> <span class="hint">[-12 Self-Perception, switches Diet to Restricting]</span></li>
+</ul>
+
+:: Event_FramePetiteImplants
+<h3>The VIP Whisper</h3>
+<p>Between sets, one of the regulars—and later the booking manager—drops the same subtle "advice" while looking at your petite frame: <em>"You're cute and you hustle hard, babe. Just imagine what you'd clear in high-tier bookings if you bumped up a couple cup sizes. Half the girls here financed theirs."</em></p>
+<ul class="choices">
+	<li><<link "Shut it down: \"My body isn't a build-a-bear. Plenty of clients prefer natural.\"" "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 8)>>
+		<<run setup.updateStat("selfPerception", 6)>>
+		<<run $history.weeklyLog.push("Shut down the implant 'advice' (+8 Boundary Integrity, +6 Self-Perception).")>>
+	<</link>> <span class="hint">[+Boundary Integrity, +Self-Perception]</span></li>
+	<li><<link "Let it get in your head and start researching cosmetic financing" "EventRouter">>
+		<<run setup.updateStat("selfPerception", -12)>>
+		<<run setup.updateStat("mentalHealth", -6)>>
+		<<run $history.weeklyLog.push("The implant comments got in your head (-12 Self-Perception).")>>
+	<</link>> <span class="hint">[-12 Self-Perception, mental pressure toward surgery]</span></li>
+</ul>
+
+:: Event_SugarFirstMatch
+/* DRAFT — landing an arrangement */
+<h3>The Third Coffee</h3>
+<p>After <<= $paths.sugar.searchWeeks>> weeks of apps, ghostings and one man who spent forty minutes explaining crypto, this one is different. He's punctual, polite, and slides a folded note across the table: a weekly figure, a list of expectations, and a line that says <em>"Your schedule comes first."</em></p>
+<ul class="choices">
+	<li><<link "Negotiate firmly: name a higher number and clear limits" "EventRouter">>
+		<<if random(1, 100) <= 55 + Math.round($stats.selfPerception / 5)>>
+			<<set $paths.sugar.activePartner = true>><<set $paths.sugar.allowance = random(450, 550)>>
+			<<run $history.weeklyLog.push("Negotiated a sugar arrangement on your terms: " + setup.money($paths.sugar.allowance) + "/wk.")>>
+		<<else>>
+			<<set $paths.sugar.searchWeeks = 0>>
+			<<run setup.updateStat("mentalHealth", -5)>>
+			<<run $history.weeklyLog.push("You pushed too hard and he walked. Back to the apps (-5 Mental Health).")>>
+		<</if>>
+	<</link>> <span class="hint">[Charm check: $450–550/wk, or he walks]</span></li>
+	<li><<link "Accept his offer as written" "EventRouter">>
+		<<set $paths.sugar.activePartner = true>><<set $paths.sugar.allowance = random(350, 420)>>
+		<<run $history.weeklyLog.push("Accepted a sugar arrangement: " + setup.money($paths.sugar.allowance) + "/wk.")>>
+	<</link>> <span class="hint">[Safe: $350–420/wk]</span></li>
+	<li><<link "Thank him and walk away—something feels off" "EventRouter">>
+		<<run setup.updateStat("boundaryIntegrity", 3)>>
+		<<run $history.weeklyLog.push("Walked away from a sugar offer that felt off (+3 Boundary Integrity).")>>
+	<</link>> <span class="hint">[Keep searching]</span></li>
+</ul>

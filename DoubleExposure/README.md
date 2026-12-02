@@ -17,6 +17,18 @@ Add `?debug` to the end of the URL to show the debug bar in the sidebar (money, 
 
 Windows: install [Tweego](https://www.motoslave.net/tweego/) and SugarCube 2.37.3, then run `build.bat`.
 
+## Balance simulator
+
+```bash
+./build.sh && node tools/balance-sim.cjs 25
+```
+
+Plays 25 full seasons per strategy with the real game code and prints finish/burnout/outed rates, money, GPA and mental health. Run it after any number change. Edit `STRATEGIES` at the top of the file to test new builds.
+
+## Intimate scene detail
+
+There are three heat levels: Fade to black, Sensual and Explicit. They're chosen on the Start screen and changeable under **Settings**. All three share the same choices, stats and payouts. Explicit only shows up in the menu once `setup.EXPLICIT_PROSE` (`src/js/00_explicit_prose.js`) has entries. Missing keys fall back to the Sensual text.
+
 ## Layout
 
 | Path | What's in it |
@@ -29,6 +41,7 @@ Windows: install [Tweego](https://www.motoslave.net/tweego/) and SugarCube 2.37.
 | `src/systems/OpSecAndStorylets.js` | **System 5** — OpSec bleed, collaborators, storylet catalog & selector |
 | `src/04_Menus.tw` | Salon/clinic, banking/gear, network and path menus |
 | `src/05_Prologue.tw` | **System 6** — character creation, sidebar HUD, debug bar, crises, epilogue |
+| `src/systems/IntimacyAndScenes.js`, `SessionProse.js`, `src/events/Sessions.tw` | Heat setting, touch fatigue, 3-beat interactive sessions |
 | `src/events/` | Storylet scenes (one passage each, ending in `[[Continue\|EventRouter]]`) |
 | `src/styles/main.css` | Dark editorial theme |
 

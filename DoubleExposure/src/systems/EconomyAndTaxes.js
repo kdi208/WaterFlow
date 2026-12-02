@@ -67,13 +67,25 @@ setup.processWorkBlocks = function (plan, log) {
 	const pathKey = v.player.activePath;
 	const meta = setup.pathData[pathKey];
 
-	/* 1. SUBSCRIPTION PASSIVE INCOME (Runs every week if active; halved if shadowbanned) */
+	/* 1. SUBSCRIPTION PASSIVE INCOME + CHURN + DM FATIGUE */
 	if (v.paths.subscription.active) {
-		const subMult = v.paths.subscription.shadowbanned ? 0.5 : 1.0;
-		const passive = Math.round(v.paths.subscription.subs * 4.5 * subMult);
+		const sub = v.paths.subscription;
+		/* Weekly churn: ~10% if actively posting, ~18% if neglected */
+		const activelyPosting = (pathKey === "subscription" && plan.work > 0) || plan.buildBacklog;
+		const lostSubs = Math.floor(sub.subs * (activelyPosting ? 0.10 : 0.18));
+		sub.subs = Math.max(0, sub.subs - lostSubs);
+		/* Net after the 20% platform cut: ~$2.25/wk per active sub */
+		const passive = Math.round(sub.subs * 2.25 * (sub.shadowbanned ? 0.45 : 1.0));
 		if (passive > 0) {
-			setup.earnToBank(passive, 0.25);
-			log.push("Subscription renewals paid out +$" + passive + " (Bank).");
+			setup.earnToBank(passive);
+			log.push("Subscriptions: " + sub.subs + " active (-" + lostSubs + " churned) paid +$" + passive + " net.");
+		}
+		/* DM / chatting emotional labor scales with audience size */
+		if (sub.subs >= 50) {
+			const chatDrain = Math.min(12, Math.floor(sub.subs / 25));
+			setup.updateStat("mentalHealth", -chatDrain);
+			setup.updateStat("energy", -chatDrain);
+			log.push("Managing subscriber DMs drained -" + chatDrain + " Energy & Mental Health.");
 		}
 	}
 	/* Monthly DMCA takedown fee (billed whenever the service is on) */
@@ -82,11 +94,18 @@ setup.processWorkBlocks = function (plan, log) {
 		log.push("DMCA Scraper Protection billed -$100.");
 	}
 
-	/* 2. SUGAR ALLOWANCE (Runs if active partner, minimal blocks required) */
-	if (pathKey === "sugar" && v.paths.sugar.activePartner) {
-		const allow = v.paths.sugar.allowance;
-		f.cashStash += allow;
-		log.push("Sugar benefactor sent weekly allowance: +$" + allow + " (Cash/Gifts).");
+	/* 2. SUGAR ALLOWANCE + FRAGILITY (one benefactor = one point of failure) */
+	const sugar = v.paths.sugar;
+	if (sugar.activePartner) {
+		if (random(1, 100) <= setup.SUGAR_FRAGILITY) {
+			sugar.activePartner = false;
+			sugar.allowance = 0;
+			setup.updateStat("mentalHealth", -8);
+			log.push("Your benefactor went quiet, then sent a polite goodbye. The arrangement is over (-8 Mental Health).");
+		} else {
+			f.cashStash += sugar.allowance;
+			log.push("Sugar benefactor sent weekly allowance: +$" + sugar.allowance + " (Cash/Gifts).");
+		}
 	}
 
 	if (plan.work <= 0) { return; }
@@ -113,6 +132,18 @@ setup.processWorkBlocks = function (plan, log) {
 		return;
 	}
 
+	/* 3b. SUGAR SEARCH: unpaid apps & coffee meet-and-greets until a match lands */
+	if (pathKey === "sugar") {
+		plan.worked = true;
+		setup.updateStat("energy", -(plan.work * 4));
+		if (!sugar.activePartner) {
+			sugar.searchWeeks += 1;
+			setup.updateStat("readiness", -5);
+			log.push("Spent " + plan.work + " blocks on sugar apps and unpaid coffee meet-and-greets (search week " + sugar.searchWeeks + ").");
+		}
+		return;
+	}
+
 	/* 4. BACKLOG BUILDING MODE (Prepares emergency sets instead of immediate cash) */
 	if (plan.buildBacklog) {
 		f.backlogCount += plan.work;
@@ -131,6 +162,8 @@ setup.processWorkBlocks = function (plan, log) {
 	const repBonus = 1 + (v.paths[pathKey].rep * 0.005);
 	let earned = Math.round(plan.work * meta.basePerBlock * bodyMult * seasonMult * repBonus);
 
+	plan.worked = true; /* sessions & touch fatigue key off this */
+
 	/* Reputation & Energy Drain (applies even on a losing night) */
 	v.paths[pathKey].rep = Math.min(100, v.paths[pathKey].rep + plan.work);
 	setup.updateStat("energy", -(plan.work * 6));
@@ -148,26 +181,16 @@ setup.processWorkBlocks = function (plan, log) {
 	}
 
 	if (pathKey === "subscription") {
-		const newSubs = Math.max(2, Math.round(plan.work * 3 * bodyMult * seasonMult));
+		/* Saturation: harder to net new subs past ~80 without collabs or seasonal booms */
+		const saturation = Math.max(0.25, 1 - (v.paths.subscription.subs / 180));
+		const newSubs = Math.max(1, Math.round(plan.work * 3.5 * bodyMult * seasonMult * saturation));
 		v.paths.subscription.subs += newSubs;
 		log.push("Subscription promo gained +" + newSubs + " new subscribers (Total: " + v.paths.subscription.subs + ").");
 	}
 
 	/* 7. ROUTE PAYOUT TO BANK VS. CASH STASH & APPLY TAXES */
-	if (meta.payout === "bank") {
-		setup.earnToBank(earned);
-		log.push(meta.name + " paid +$" + earned + " to Bank (Est. taxes set aside).");
-	} else if (meta.payout === "cash") {
-		f.cashStash += earned;
-		log.push(meta.name + " paid +$" + earned + " in Physical Cash.");
-	} else {
-		/* Split (e.g., Bottle Girl: hourly taxed + cash tips) */
-		const hourly = Math.round(earned * 0.35);
-		const tips = earned - hourly;
-		setup.earnToBank(hourly);
-		f.cashStash += tips;
-		log.push(meta.name + " paid +$" + hourly + " (Bank) and +$" + tips + " (Cash tips).");
-	}
+	const where = setup.routePayout(pathKey, earned);
+	log.push(meta.name + " paid +$" + earned + " " + where + (meta.payout === "bank" ? " (Est. taxes set aside)." : "."));
 };
 
 /* --- LIFESTYLE CREEP ("GOLDEN HANDCUFFS") --- */
@@ -175,21 +198,42 @@ setup.addLifestyleCreep = function (monthlyDelta) {
 	State.variables.finances.lifestyleBaseline += monthlyDelta;
 };
 
-/* --- QUARTERLY TAXES & FAFSA CHECK --- */
-setup.FAFSA_LIMIT = 16000;
+/* --- QUARTERLY TAXES, IRS ENFORCEMENT & FAFSA --- */
+setup.FAFSA_LIMIT = 14000;
+setup.SUGAR_FRAGILITY = 13; /* % chance per week an arrangement ends */
 setup.checkQuarterlyFinances = function (log) {
 	const v = State.variables;
 	const f = v.finances;
+	const wk = v.calendar.week;
 
 	/* FAFSA Aid Check (Week 20 Spring Renewal) */
-	if (v.calendar.week === 20 && f.fafsaAidActive && f.taxableIncomeYTD > setup.FAFSA_LIMIT) {
+	if (wk === 20 && f.fafsaAidActive && f.taxableIncomeYTD > setup.FAFSA_LIMIT) {
 		f.fafsaAidActive = false;
-		f.rentMonthly += 350; /* Simulates sudden tuition/loan repayment hike */
-		log.push("FAFSA ALERT: Reported 1099 income exceeded aid limits! Monthly college costs jumped +$350.");
+		f.rentMonthly += 350;
+		log.push("FAFSA ALERT: 1099 income exceeded aid limits! Monthly costs jumped +$350.");
 	}
 
-	if (v.calendar.week % 8 === 0 && f.taxesOwed > 0) {
-		log.push("QUARTERLY TAX BILL DUE: You owe $" + f.taxesOwed + " in 1099 self-employment taxes. Pay in the Banking Menu!");
+	/* Quarterly due warning (Weeks 8, 16, 24, 32) */
+	if (wk % 8 === 0 && f.taxesOwed > 0) {
+		log.push("TAX DEADLINE THIS WEEK: Pay " + setup.money(f.taxesOwed) + " in the Banking Menu before next Sunday or face IRS penalties!");
+	}
+
+	/* Enforcement one week later (Weeks 9, 17, 25, 33) */
+	if (wk > 1 && (wk - 1) % 8 === 0 && f.taxesOwed > 200) {
+		const penalty = Math.round(f.taxesOwed * 0.12);
+		f.taxesOwed += penalty;
+		setup.updateStat("mentalHealth", -12);
+		setup.updateStat("opsec", -8); /* IRS notices go to the permanent/parents' address */
+		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " added to Taxes Owed; warning letter mailed home (-8 OpSec, -12 Mental Health).");
+
+		/* Severe delinquency: bank levy */
+		if (f.taxesOwed > 2500 && f.bank > 0) {
+			const seized = Math.min(f.bank, Math.round(f.taxesOwed * 0.5));
+			f.bank -= seized;
+			f.taxesOwed -= seized;
+			setup.updateStat("mentalHealth", -15);
+			log.push("IRS BANK LEVY: " + setup.money(seized) + " automatically garnished from your checking account!");
+		}
 	}
 };
 

@@ -59,3 +59,5 @@ body {
 }
 
 details.customize summary, details.comp-card summary { cursor: pointer; }
+.meter-fill.fatigue { background: #a78bfa; }
+.body-callbacks { color: #d4d4d8; font-style: italic; }

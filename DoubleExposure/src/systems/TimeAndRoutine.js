@@ -120,33 +120,38 @@ setup.resolveWeek = function (plan) {
 		log.push("Restricting calories caused severe brain fog (-20 Energy, -0.1 GPA, -$25).");
 	}
 
-	/* 2. ACADEMICS RESOLUTION */
+	/* 2. BASELINE COLLEGE STRESS (higher during midterms/finals) + work wear */
+	const exams = v.calendar.seasonTag === "midterms" || v.calendar.seasonTag === "finals";
+	setup.updateStat("mentalHealth", exams ? -14 : -7);
+	setup.updateStat("mentalHealth", -(plan.work * 2));
+
+	/* 3. REALISTIC GPA CURVE (4.0 requires heavy studying + energy) */
 	if (!setup.isBreakWeek()) {
-		const req = setup.studyRequirement();
-		const diff = plan.study - req;
-		if (diff >= 2) {
-			setup.updateStat("gpa", 0.12);
-			log.push("Aced your coursework this week (+0.12 GPA).");
+		const diff = plan.study - setup.studyRequirement();
+		if (diff >= 3 && v.stats.energy >= 45) {
+			setup.updateStat("gpa", 0.08);
+			log.push("Dedicated study hours pushed your grades up (+0.08 GPA).");
 		} else if (diff >= 0) {
-			setup.updateStat("gpa", 0.04);
+			/* Meeting the baseline holds ~3.2–3.4; drifts down from higher */
+			if (v.stats.gpa > 3.4) { setup.updateStat("gpa", -0.02); }
 		} else {
-			setup.updateStat("gpa", diff * 0.08);
-			log.push("Skipped classes/study blocks—falling behind on syllabus (" + (diff * 0.08).toFixed(2) + " GPA).");
+			setup.updateStat("gpa", diff * 0.09);
+			log.push("Skipped classes/study blocks (" + (diff * 0.09).toFixed(2) + " GPA).");
 		}
 	}
 
-	/* 3. GYM & REST */
+	/* 3b. GYM & NERFED REST (diminishing returns) */
 	if (plan.gym > 0) {
 		setup.updateStat("stamina", plan.gym * 3);
 		setup.updateStat("energy", -(plan.gym * 4));
 		log.push("Hit the gym " + plan.gym + "x (+" + plan.gym * 3 + " Stamina).");
 	}
 	if (plan.rest > 0) {
-		setup.updateStat("energy", plan.rest * 5);
-		setup.updateStat("mentalHealth", plan.rest * 4);
+		setup.updateStat("energy", Math.min(18, plan.rest * 3));
+		setup.updateStat("mentalHealth", Math.min(15, plan.rest * 3));
 	} else {
-		setup.updateStat("mentalHealth", -10);
-		log.push("Zero downtime scheduled—burnout creeping in (-10 Mental Health).");
+		setup.updateStat("mentalHealth", -12);
+		log.push("Zero downtime scheduled—burnout creeping in (-12 Mental Health).");
 	}
 
 	/* 4. BODY & GROOMING TIMERS (System 3) */
@@ -155,6 +160,9 @@ setup.resolveWeek = function (plan) {
 	/* 5. WORK BLOCKS & PATH PAYOUTS (System 4) — before recovery ticks down,
 	      so the last recovery week still blocks physical work */
 	setup.processWorkBlocks(plan, log);
+
+	/* 5b. TOUCH FATIGUE (Intimacy layer) */
+	setup.tickIntimacy(plan, log);
 
 	/* 6. SURGICAL RECOVERY & CONTENT BACKLOG DRAIN */
 	if (v.body.mods.recoveryWeeks > 0) {

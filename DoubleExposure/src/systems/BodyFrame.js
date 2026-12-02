@@ -9,21 +9,22 @@ setup.FRAME_PRESETS = {
 	canon: {
 		label: "Canon — Tall & Athletic (5'9\")",
 		blurb: "Ideal height for Glamour/Editorial & Bottle Service; strong natural stamina. Agencies push you to slim your waist, and cheap one-size club gear runs short.",
-		measurements: { heightIn: 69, weightLb: 150.9, bust: 37.5, waist: 30.5, hips: 38.125, thigh: 18, wrist: 6.125, ankle: 9, neck: 13.5 },
+		measurements: { heightIn: 69, weightLb: 150.9, bust: 37.5, band: 33.5, waist: 30.5, highHip: 34.5, hips: 38.125, shoulders: 37, neck: 13.5, arms: 11.5, wrist: 6.125, upperThigh: 23.5, midThigh: 18, calves: 14.125, ankle: 9 },
 		startStats: { stamina: 10 },
 		pathMods: { glamour: 0.10, bottlePromo: 0.10 }
 	},
 	petite: {
 		label: "Petite & Slim (5'2\")",
 		blurb: "Fits standard sample sizes and thrives in Girl-Next-Door / Subscription niches. Too short for editorial; heavier pressure from studio and club patrons to get implants.",
-		measurements: { heightIn: 62, weightLb: 112, bust: 32, waist: 24.5, hips: 34, thigh: 19.5, wrist: 5.5, ankle: 8, neck: 12 },
+		/* Non-canon presets: proportionally estimated from the canon card */
+		measurements: { heightIn: 62, weightLb: 112, bust: 32, band: 29, waist: 24.5, highHip: 29.5, hips: 34, shoulders: 34, neck: 12, arms: 9.5, wrist: 5.5, upperThigh: 19.5, midThigh: 15.5, calves: 12.5, ankle: 8 },
 		startStats: {},
 		pathMods: { subscription: 0.10, glamour: -0.10, bottlePromo: -0.05 }
 	},
 	curvy: {
 		label: "Soft & Curvy (5'5\")",
 		blurb: "Massive built-in demand in Subscription, Camming and Fine Art—no surgery needed. Harsh gatekeeping in mainstream Bottle Service and Glamour; more troll-driven Self-Perception hits.",
-		measurements: { heightIn: 65, weightLb: 174, bust: 41, waist: 33, hips: 43, thigh: 25, wrist: 6.5, ankle: 9.25, neck: 13.75 },
+		measurements: { heightIn: 65, weightLb: 174, bust: 41, band: 35, waist: 33, highHip: 38, hips: 43, shoulders: 38, neck: 13.75, arms: 13, wrist: 6.5, upperThigh: 27, midThigh: 21.5, calves: 15, ankle: 9.25 },
 		startStats: {},
 		pathMods: { subscription: 0.12, studioCam: 0.10, fineArt: 0.10, bottlePromo: -0.15, glamour: -0.10 },
 		trollRisk: true

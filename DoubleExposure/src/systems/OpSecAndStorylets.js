@@ -88,6 +88,21 @@ setup.storyletCatalog = [
 	  condition: v => v.body.gear.ringLight && !v.network.roommateKnows },
 	{ id: "campus_mirror_fatigue", passage: "Event_EditingMirrorFatigue", priority: 25, once: false,
 	  condition: v => v.stats.selfPerception <= 45 && ["subscription", "glamour", "studioCam"].includes(v.player.activePath) },
+	/* Intimacy layer: interactive 3-beat session for paths that have one */
+	{ id: "session_work", passage: "Session_Start", priority: 32, once: false,
+	  condition: (v, plan) => plan.worked && !plan.buildBacklog && !!setup.SESSION_PROFILES[v.player.activePath] },
+	{ id: "personal_classmate", passage: "Event_ClassmateMoment", priority: 45, once: true,
+	  condition: v => v.stats.touchFatigue >= 45 && v.personal.romance === 0 },
+	{ id: "personal_night_alone", passage: "Event_NightForYourself", priority: 22, once: false,
+	  condition: (v, plan) => v.stats.touchFatigue >= 30 && plan.rest >= 4 },
+	/* Frame friction: industry pressure by preset (never changes earnings) */
+	{ id: "frame_canon_slim_pressure", passage: "Event_FrameCanonSlim", priority: 45, once: true,
+	  condition: v => v.body.frame.heightIn >= 68 && v.body.frame.waist >= 29 && ["glamour", "bottlePromo"].includes(v.player.activePath) },
+	{ id: "frame_petite_implant_pressure", passage: "Event_FramePetiteImplants", priority: 45, once: true,
+	  condition: v => v.body.frame.heightIn <= 64 && !v.body.mods.implants && ["dancing", "studioCam", "glamour"].includes(v.player.activePath) },
+	/* Sugar: landing an arrangement after 2+ weeks of searching */
+	{ id: "sugar_first_match", passage: "Event_SugarFirstMatch", priority: 55, once: false,
+	  condition: (v, plan) => v.player.activePath === "sugar" && !v.paths.sugar.activePartner && v.paths.sugar.searchWeeks >= 2 && plan.worked },
 	/* Fallback generic campus/reflection scenes so queue never runs dry */
 	{ id: "gen_coffee_budget", passage: "Event_GenericCampusCoffee", priority: 5, once: false, condition: () => true },
 	{ id: "gen_quiet_night", passage: "Event_GenericQuietStudy", priority: 5, once: false, condition: () => true }
