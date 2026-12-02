@@ -4,15 +4,15 @@
 
 /* --- STATIC PATH METADATA (10 Paths) --- */
 setup.pathData = {
-	fineArt:      { name: "Fine Art Modeling",       basePerBlock: 85,  payout: "bank",  needsSTI: false, minGear: null },
+	fineArt:      { name: "Fine Art Modeling",       basePerBlock: 105,  payout: "bank",  needsSTI: false, minGear: null },
 	bottlePromo:  { name: "Bottle Girl / Promo",     basePerBlock: 115, payout: "split", needsSTI: false, minGear: null },
-	glamour:      { name: "Glamour & Boudoir",       basePerBlock: 145, payout: "bank",  needsSTI: false, minGear: null },
-	subscription: { name: "Subscription Creator",    basePerBlock: 65,  payout: "bank",  needsSTI: false, minGear: null, softGear: "ringLight" },
-	studioCam:    { name: "Adult Studio / Cam",      basePerBlock: 105, payout: "bank",  needsSTI: true,  minGear: null },
+	glamour:      { name: "Glamour & Boudoir",       basePerBlock: 90,  payout: "bank",  needsSTI: false, minGear: null },
+	subscription: { name: "Subscription Creator",    basePerBlock: 85,  payout: "bank",  needsSTI: false, minGear: null, softGear: "ringLight" },
+	studioCam:    { name: "Adult Studio / Cam",      basePerBlock: 135, payout: "bank",  needsSTI: true,  minGear: null },
 	fetishAudio:  { name: "Fetish / Findom / Audio", basePerBlock: 120, payout: "bank",  needsSTI: false, minGear: null },
-	dancing:      { name: "Exotic Dancing",          basePerBlock: 115, payout: "cash",  needsSTI: false, minGear: "pleaserHeels" },
-	proDomme:     { name: "Pro-Domme Sessions",      basePerBlock: 225, payout: "cash",  needsSTI: false, minGear: "latexWardrobe" },
-	escorting:    { name: "Escort / Companionship",  basePerBlock: 200, payout: "cash",  needsSTI: true,  minGear: "burnerPhone" },
+	dancing:      { name: "Exotic Dancing",          basePerBlock: 340, payout: "cash",  needsSTI: false, minGear: "pleaserHeels" },
+	proDomme:     { name: "Pro-Domme Sessions",      basePerBlock: 150, payout: "cash",  needsSTI: false, minGear: "latexWardrobe" },
+	escorting:    { name: "Escort / Companionship",  basePerBlock: 420, payout: "cash",  needsSTI: true,  minGear: "burnerPhone" },
 	sugar:        { name: "Sugar Arrangement",       basePerBlock: 0,   payout: "cash",  needsSTI: false, minGear: null }
 };
 
@@ -58,7 +58,7 @@ setup.earnToBank = function (amount, taxRate) {
 	const rate = taxRate === undefined ? setup.bankTaxRate() : taxRate;
 	f.taxableIncomeYTD += amount;
 	f.taxesOwed += Math.round(amount * rate);
-	if (f.overdueTaxes > 0 && amount > 0) {
+	if (f.overdueTaxes > 0 && amount > 0 && State.variables.clocks.irs >= 3) {
 		const seized = Math.min(f.overdueTaxes, Math.round(amount * 0.5));
 		f.overdueTaxes -= seized;
 		amount -= seized;
@@ -82,7 +82,10 @@ setup.DANCE_TIPOUT = 0.15;       /* DJ, bouncer, house mom */
 setup.DANCE_TOLL = { mental: 1, stamina: 2, readiness: 2 }; /* per block, on top of general wear */
 setup.ESCORT_MAX_BOOKINGS = 2;   /* screened clients a college town can supply per week */
 setup.ESCORT_HOTEL = 120;
+setup.CAM_TOLL = 2;              /* extra MH per cam block (live chat, trolls) */
+setup.SUB = { perSub: 2.5, gainPerBlock: 3.5, dmFloor: 30, dmPerMH: 13, churnActive: 0.10, churnIdle: 0.18 }; /* net $/sub/wk; new subs per promo block; DM drain = subs/dmPerMH once subs >= dmFloor */
 setup.ESCORT_TOLL = { mental: 6, fatigue: 10 }; /* per paid booking */
+setup.ESCORT_BAD_DATE = { chance: 7, mental: 20 }; /* % per booking; at most one bad date a week */
 
 /* Additive bonuses: body + rep + season, capped */
 setup.payMultiplier = function (pathKey, bodyMult, seasonMult) {
@@ -113,17 +116,17 @@ setup.processWorkBlocks = function (plan, log) {
 		const sub = v.paths.subscription;
 		/* Weekly churn: ~10% if actively posting, ~18% if neglected */
 		const activelyPosting = (pathKey === "subscription" && plan.work > 0) || plan.buildBacklog;
-		const lostSubs = Math.floor(sub.subs * (activelyPosting ? 0.10 : 0.18));
+		const lostSubs = Math.floor(sub.subs * (activelyPosting ? setup.SUB.churnActive : setup.SUB.churnIdle));
 		sub.subs = Math.max(0, sub.subs - lostSubs);
 		/* Net after the 20% platform cut: ~$2.25/wk per active sub */
-		const passive = Math.round(sub.subs * 2.25 * (sub.shadowbanned ? 0.45 : 1.0));
+		const passive = Math.round(sub.subs * setup.SUB.perSub * (sub.shadowbanned ? 0.45 : 1.0));
 		if (passive > 0) {
 			setup.earnToBank(passive);
 			log.push("Subscriptions: " + sub.subs + " active (-" + lostSubs + " churned) paid +$" + passive + " net.");
 		}
 		/* DM / chatting emotional labor scales with audience size */
-		if (sub.subs >= 50) {
-			const chatDrain = Math.min(12, Math.floor(sub.subs / 25));
+		if (sub.subs >= setup.SUB.dmFloor) {
+			const chatDrain = Math.min(12, Math.floor(sub.subs / setup.SUB.dmPerMH));
 			setup.updateStat("mentalHealth", -chatDrain);
 			setup.updateStat("energy", -chatDrain);
 			log.push("Managing subscriber DMs drained -" + chatDrain + " Energy & Mental Health.");
@@ -194,6 +197,8 @@ setup.processWorkBlocks = function (plan, log) {
 		} else {
 			const ppm = plan.work * setup.SUGAR_PPM;
 			setup.earnCash(ppm);
+			/* Performing devotion for someone you don't love is work too */
+			setup.updateStat("mentalHealth", -setup.SUGAR_TOLL * plan.work);
 			log.push(plan.work >= 2 ? "Dinners and dates with your benefactor (+" + setup.money(ppm) + " in per-meet gifts)." : "Barely made time for your benefactor this week (+" + setup.money(ppm) + ").");
 		}
 		return;
@@ -253,13 +258,22 @@ setup.processWorkBlocks = function (plan, log) {
 		earned -= hotel;
 		setup.updateStat("mentalHealth", -setup.ESCORT_TOLL.mental * bookings); /* on top of general work wear */
 		setup.updateStat("touchFatigue", setup.ESCORT_TOLL.fatigue * bookings);
+		/* Tail risk: screening catches most bad clients, not all */
+		for (let b = 0; b < bookings; b++) {
+			if (random(1, 100) <= setup.ESCORT_BAD_DATE.chance) {
+				setup.updateStat("mentalHealth", -setup.ESCORT_BAD_DATE.mental);
+				setup.updateStat("touchFatigue", 15);
+				log.push("One booking went bad: he pushed past every boundary you'd agreed on. You got out, but you're not okay (-" + setup.ESCORT_BAD_DATE.mental + " Mental Health).");
+				break;
+			}
+		}
 		log.push(bookings + " screened booking" + (bookings === 1 ? "" : "s") + " (hotel rooms -" + setup.money(hotel) + ")"
 			+ (plan.work > bookings ? "; " + (plan.work - bookings) + " blocks went to unpaid screening, ads and travel." : "."));
 	}
 
 	if (pathKey === "studioCam") {
 		/* Total −4 MH/block = general work wear (−2) + live chat & trolls (−2) */
-		setup.updateStat("mentalHealth", -2 * plan.work);
+		setup.updateStat("mentalHealth", -setup.CAM_TOLL * plan.work);
 		const exposed = (v.body.gear.burnerPhone ? 0 : 1) + (v.body.gear.dmcaService ? 0 : 1);
 		if (exposed) {
 			setup.updateStat("opsec", -exposed);
@@ -270,9 +284,14 @@ setup.processWorkBlocks = function (plan, log) {
 	if (pathKey === "subscription") {
 		/* Saturation: harder to net new subs past ~80 without collabs or seasonal booms */
 		const saturation = Math.max(0.25, 1 - (v.paths.subscription.subs / 180));
-		const newSubs = Math.max(1, Math.round(plan.work * 3.5 * bodyMult * seasonMult * saturation));
+		const newSubs = Math.max(1, Math.round(plan.work * setup.SUB.gainPerBlock * bodyMult * seasonMult * saturation));
 		v.paths.subscription.subs += newSubs;
 		log.push("Subscription promo gained +" + newSubs + " new subscribers (Total: " + v.paths.subscription.subs + ").");
+	}
+
+	/* Working a visible path without separation gear feeds the rumor mill */
+	if (setup.PATH_TIERS[pathKey] >= 2 && !(v.body.gear.wigOwned && v.body.gear.burnerPhone) && random(1, 100) <= 35) {
+		setup.tickClock("rumor", 1, log, "someone thinks they recognized you");
 	}
 
 	/* 7. ROUTE PAYOUT TO BANK VS. CASH STASH & APPLY TAXES */
@@ -289,11 +308,12 @@ setup.addLifestyleCreep = function (monthlyDelta) {
 setup.FAFSA_LIMIT = 14000;
 setup.SUGAR_RISK_MAINTAINED = 5;  /* % weekly breakup chance with 2+ blocks of upkeep */
 setup.SUGAR_RISK_NEGLECTED = 22;  /* % with 0–1 blocks */
-setup.SUGAR_PPM = 85;             /* per-meet gift per maintenance block, on top of allowance */
+setup.SUGAR_PPM = 240;            /* per-meet gift per maintenance block, on top of allowance */
+setup.SUGAR_TOLL = 0.5;           /* extra MH per maintenance block (performed intimacy) */
 setup.IRS_MIN_OVERDUE = 300;
 setup.IRS_PENALTY = 0.15;
 setup.AUDIT_CASH_THRESHOLD = 4000;
-setup.AUDIT_BACKTAX = 0.22;
+setup.AUDIT_BACKTAX = 0.40;  /* back tax + accuracy penalty + interest: worse than laundering at 25% */
 
 setup.checkQuarterlyFinances = function (log) {
 	const v = State.variables;
@@ -314,21 +334,23 @@ setup.checkQuarterlyFinances = function (log) {
 		log.push("QUARTER CLOSED: " + setup.money(f.overdueTaxes) + " in taxes is now OVERDUE. Pay it in the Banking Menu before you lock next week's schedule, or the IRS acts.");
 	}
 
-	/* Enforcement one week later (Weeks 9, 17, 25, 33) */
-	if (wk > 1 && (wk - 1) % 8 === 0 && f.overdueTaxes > setup.IRS_MIN_OVERDUE) {
+	/* IRS enforcement: one week after each quarter closes (9, 17, 25, 33),
+	   then monthly letters (13, 21, 29) while anything stays overdue */
+	if (wk > 1 && (wk - 1) % 4 === 0 && f.overdueTaxes > setup.IRS_MIN_OVERDUE) {
 		const penalty = Math.round(f.overdueTaxes * setup.IRS_PENALTY);
 		f.overdueTaxes += penalty;
-		setup.updateStat("mentalHealth", -12);
-		setup.updateStat("opsec", -12); /* certified IRS mail to the parents' address */
-		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " (15%). Certified letter mailed home (-12 OpSec, -12 Mental Health).");
-		const seized = Math.min(Math.max(0, f.bank), f.overdueTaxes);
-		if (seized > 0) {
-			f.bank -= seized;
-			f.overdueTaxes -= seized;
-			log.push("IRS BANK LEVY: " + setup.money(seized) + " seized from checking.");
-		}
-		if (f.overdueTaxes > 0) {
-			log.push("Still owe " + setup.money(f.overdueTaxes) + " overdue: 50% of future bank deposits will be garnished until it's cleared.");
+		setup.tickClock("irs", 1, log, "another unpaid notice");
+		setup.updateStat("mentalHealth", -8);
+		setup.updateStat("opsec", -6); /* IRS mail goes to the parents' address */
+		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " (15%). Letter mailed home (-6 OpSec, -8 Mental Health).");
+		if (v.clocks.irs >= 3) {
+			const seized = Math.min(Math.max(0, f.bank), f.overdueTaxes);
+			if (seized > 0) {
+				f.bank -= seized;
+				f.overdueTaxes -= seized;
+				log.push("IRS BANK LEVY: " + setup.money(seized) + " seized from checking.");
+			}
+			if (f.overdueTaxes > 0) { log.push("50% of future bank deposits will be garnished until the overdue balance is cleared."); }
 		}
 	}
 
@@ -394,7 +416,18 @@ setup.BANK_SERVICES = [
 		f.overdueTaxes -= overdue;
 		f.taxesOwed -= pay - overdue;
 		f.bank -= pay;
+		if (f.overdueTaxes <= 0 && v.clocks.irs > 0 && v.clocks.irs < 4) { v.clocks.irs = 0; }
 		return setup.taxesDue() > 0 ? { warn: "Paid " + setup.money(pay) + " (overdue first). Still owe " + setup.money(setup.taxesDue()) + "." } : "Taxes paid in full!";
+	  } },
+
+	{ id: "payArrears", section: "cash", cost: 0,
+	  label: v => "Pay Back Rent (" + setup.money(v.finances.rentArrears) + ") — calms your landlord",
+	  available: v => v.finances.rentArrears > 0,
+	  apply: v => {
+		if (!setup.payUpkeep(v.finances.rentArrears, false)) { return { warn: "You don't have " + setup.money(v.finances.rentArrears) + " yet." }; }
+		v.finances.rentArrears = 0;
+		setup.tickClock("landlord", -1);
+		return "Back rent paid. Your landlord's texts get noticeably friendlier.";
 	  } },
 
 	/* 2. Gear & OpSec Tech Stack (write-offs = 25% of cost) */

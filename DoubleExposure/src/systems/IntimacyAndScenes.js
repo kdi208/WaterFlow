@@ -205,13 +205,14 @@ setup.settleSession = function () {
 	return s.settled;
 };
 
+setup.AFTERCARE = { mental: 7, fatigue: 6 }; /* rewards not rushing past decompression */
 setup.decompress = function (aftercare) {
 	const v = State.variables;
 	const s = v.scene;
 	if (aftercare) {
-		setup.updateStat("mentalHealth", 5);
+		setup.updateStat("mentalHealth", setup.AFTERCARE.mental);
 		setup.updateStat("energy", 3);
-		setup.updateStat("touchFatigue", -3);
+		setup.updateStat("touchFatigue", -setup.AFTERCARE.fatigue);
 	} else if (s.mode === "camera") {
 		v.finances.backlogCount += 1;
 		setup.updateStat("energy", -8);

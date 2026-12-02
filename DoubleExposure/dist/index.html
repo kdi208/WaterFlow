@@ -104,7 +104,7 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
 		<div id="init-lacking"><p>Browser lacks capabilities required to play.</p><p>Upgrade or switch to another browser.</p></div>
 		<div id="init-loading"><div>Loading&hellip;</div></div>
 	</div>
-	<!-- UUID://3ECE6042-35E9-450A-986A-1FB37487AD8A// --><tw-storydata name="Double Exposure" startnode="12" creator="Tweego" creator-version="2.1.1+81d1d71" ifid="3ECE6042-35E9-450A-986A-1FB37487AD8A" zoom="1" format="SugarCube" format-version="2.37.3" options="" hidden><style role="stylesheet" id="twine-user-stylesheet" type="text/twine-css">/* Double Exposure — editorial dark mode */
+	<!-- UUID://3ECE6042-35E9-450A-986A-1FB37487AD8A// --><tw-storydata name="Double Exposure" startnode="13" creator="Tweego" creator-version="2.1.1+81d1d71" ifid="3ECE6042-35E9-450A-986A-1FB37487AD8A" zoom="1" format="SugarCube" format-version="2.37.3" options="" hidden><style role="stylesheet" id="twine-user-stylesheet" type="text/twine-css">/* Double Exposure — editorial dark mode */
 body {
 	background-color: #141418;
 	color: #e4e4e7;
@@ -171,6 +171,17 @@ details.customize summary, details.comp-card summary { cursor: pointer; }
 .req { font-size: 0.82em; color: #f87171; margin-right: 8px; }
 .req.ok { color: #4ade80; }
 .path-card { padding: 6px 0; border-bottom: 1px solid #272730; }
+
+/* --- Danger clocks --- */
+.clock-strip { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.clock { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; font-size: 0.85em; cursor: help; }
+.clock-segs { display: inline-flex; gap: 3px; }
+.clock .seg { width: 16px; height: 10px; border-radius: 2px; background: #2a2a33; border: 1px solid #44444f; }
+.clock .seg.on { background: #d9a441; border-color: #d9a441; }
+.clock.near .seg.on { background: #e07a3f; border-color: #e07a3f; }
+.clock.full .seg.on { background: #e04848; border-color: #e04848; box-shadow: 0 0 6px #e04848aa; }
+.clock-count { color: #999; font-variant-numeric: tabular-nums; }
+.spiral-box ul { margin: 6px 0; }
 </style><script role="script" id="twine-user-script" type="text/twine-javascript">/* twine-user-script #1: "00_explicit_prose.js" */
 /* =====================================================================
    EXPLICIT PROSE SLOT (author-written)
@@ -195,11 +206,20 @@ setup.EXPLICIT_PROSE = {};
 /* --- SAVE VERSIONING --- */
 /* Bump this whenever the $variable schema changes, and add a migration
    step below so older saves upgrade instead of breaking. */
-setup.SAVE_VERSION = 1;
+setup.SAVE_VERSION = 2;
 Config.saves.version = setup.SAVE_VERSION;
 Save.onLoad.add(function (save) {
-	/* Example for later:
-	   if (save.version < 2) { save.state.history.forEach(m => { m.variables.x = ...; }); } */
+	if (save.version < 2) {   /* v2: danger clocks, rent arrears, burnout spirals */
+		save.state.history.forEach(m => {
+			const v = m.variables;
+			v.clocks = v.clocks || { rumor: 0, irs: 0, landlord: 0 };
+			v.clocks.breaking = v.clocks.breaking || 0;
+			v.finances.rentArrears = v.finances.rentArrears || 0;
+			v.history.opsecMark = v.stats.opsec;
+			v.history.endedWeek = 0;
+			if (v.draftPlan && !v.draftPlan.spiral) { v.draftPlan.spiral = []; }
+		});
+	}
 	save.version = setup.SAVE_VERSION;
 });
 
@@ -426,6 +446,7 @@ setup.tickBodyTimers = function (groomingBlocks, log) {
 			if (v.finances.lifestyleBaseline < 400 && random(1, 100) <= 25) {
 				setup.updateStat("opsec", -3);
 				log.push("Classmates noticed your expensive salon acrylics (-3 OpSec).");
+				setup.tickClock("rumor", 1, log, "salon nails in the lab");
 			}
 		}
 		if (b.nails.daysLeft === 0) {
@@ -525,8 +546,12 @@ setup.getBodyMultiplier = function (pathKey) {
 			break;
 	}
 
-	return Math.max(0.5, Math.round(mult * 100) / 100);
+	/* Ordinary tiredness can't crater pay; only real neglect (readiness < 20)
+	   drops below the floor */
+	const floor = v.stats.readiness < 20 ? setup.BODY_MULT_FLOOR.neglected : setup.BODY_MULT_FLOOR.normal;
+	return Math.max(floor, Math.round(mult * 100) / 100);
 };
+setup.BODY_MULT_FLOOR = { normal: 0.85, neglected: 0.6 };
 
 /* --- BODY CARE MENU: DATA-DRIVEN SERVICE CATALOG --- */
 /* Each service: section, label, cost, cashFirst, optional available(v), apply(v) → message.
@@ -721,22 +746,205 @@ setup.tickFrame = function (gymBlocks, log) {
 		log.push("A pile-on of body-shaming comments got under your skin (-4 Self-Perception).");
 	}
 };
-/* twine-user-script #5: "EconomyAndTaxes.js" */
+/* twine-user-script #5: "ClocksAndSpirals.js" */
+/* =====================================================================
+   DANGER CLOCKS (visible segmented threats) & BURNOUT SPIRALS
+   Clocks replace invisible thresholds: the player watches dread build.
+   Spirals: when Maya is fraying, she loses blocks to self-sabotage.
+   ===================================================================== */
+
+setup.CLOCKS = {
+	breaking: { label: "Breaking Point",      segments: 3, hint: "Ticks each week that ends with Mental Health at 0 (weekend scenes can't save you). Unwinds after a week ending at 30+. Burnout at 3." },
+	rumor:    { label: "Campus Rumor Mill",   segments: 5, hint: "Ticks on big OpSec losses, salon nails in lab, or working without wig + burner. Confrontation at 5." },
+	irs:      { label: "IRS Delinquency",     segments: 4, hint: "Ticks each month taxes stay overdue. Bank levy & 50% garnishment from 3. Federal lien at 4." },
+	landlord: { label: "Landlord Patience",   segments: 3, hint: "Ticks on each missed rent. Eviction notice at 3." }
+};
+
+setup.tickClock = function (key, n, log, why) {
+	const v = State.variables;
+	const max = setup.CLOCKS[key].segments;
+	const before = v.clocks[key];
+	v.clocks[key] = Math.clamp(before + (n === undefined ? 1 : n), 0, max);
+	if (log && v.clocks[key] > before) {
+		log.push("⏱ " + setup.CLOCKS[key].label + " " + v.clocks[key] + "/" + max + (why ? " — " + why : "") + ".");
+	}
+};
+setup.clockFull = function (key) {
+	return State.variables.clocks[key] >= setup.CLOCKS[key].segments;
+};
+
+/* --- END OF WEEK (SundaySummary & simulator): rent, rumor check --- */
+/* Idempotent per week so a page reload can't double-charge. */
+setup.endOfWeek = function () {
+	const v = State.variables;
+	const wk = v.calendar.week;
+	if (v.history.endedWeek === wk) { return v.history.endReport; }
+	const report = { rent: null };
+	if (wk % 4 === 0) { report.rent = setup.payRent(); }
+
+	/* Rumor mill: a week with heavy OpSec loss gets people talking */
+	if (v.history.opsecMark - v.stats.opsec >= setup.RUMOR_OPSEC_DROP) {
+		setup.tickClock("rumor", 1, v.history.weeklyLog, "people noticed this week's slips");
+	}
+	v.history.opsecMark = v.stats.opsec;
+
+	/* Breaking point: touching zero is a tick; a genuinely okay week unwinds one */
+	if (v.history.hitZero || v.stats.mentalHealth <= 0) {
+		setup.tickClock("breaking", 1, v.history.weeklyLog, "you hit empty this week");
+	} else if (v.stats.mentalHealth >= setup.BREAKING_RECOVER_MH && v.clocks.breaking > 0) {
+		setup.tickClock("breaking", -1);
+		v.history.weeklyLog.push("⏱ Breaking Point eased to " + v.clocks.breaking + "/3. You slept through the night for once.");
+	}
+	v.history.hitZero = false;
+	v.history.endedWeek = wk;
+	v.history.endReport = report;
+	return report;
+};
+setup.RUMOR_OPSEC_DROP = 8;
+setup.BREAKING_RECOVER_MH = 25;
+setup.MISSED_RENT_MH = { first: 8, repeat: 20 }; /* one grace month to scramble, then it bites */  /* same line as the spiral threshold */
+
+/* --- MONTHLY RENT with arrears & landlord clock --- */
+setup.payRent = function () {
+	const f = State.variables.finances;
+	const due = f.rentMonthly + f.rentArrears;
+	if (f.bank >= due) {
+		f.bank -= due;
+		f.rentArrears = 0;
+		return { status: "bank", due: due };
+	}
+	if (setup.getTotalMoney() >= due) {
+		const needed = due - Math.max(0, f.bank);
+		f.bank = Math.max(0, f.bank) - (due - needed);
+		f.cashStash -= needed;
+		f.rentArrears = 0;
+		setup.updateStat("opsec", -5);
+		return { status: "cash", due: due, fromCash: needed };
+	}
+	const consecutive = f.rentArrears > 0;
+	const hit = consecutive ? setup.MISSED_RENT_MH.repeat : setup.MISSED_RENT_MH.first;
+	f.rentArrears += f.rentMonthly;
+	setup.updateStat("mentalHealth", -hit);
+	setup.tickClock("landlord", 1, null);
+	return { status: "short", due: due, arrears: f.rentArrears, mh: hit, consecutive: consecutive };
+};
+
+/* --- BURNOUT SPIRALS (rolled when the Monday plan is created) --- */
+setup.SPIRALS = [
+	{ id: "oversleep", text: "Overslept your Tuesday lab (-0.06 GPA)",
+	  when: () => !setup.isBreakWeek(), apply: () => setup.updateStat("gpa", -0.06) },
+	{ id: "deletePost", text: "Deleted your promo post in an anxiety spike (-8 subs)",
+	  when: v => v.paths.subscription.active && v.paths.subscription.subs >= 8,
+	  apply: v => { v.paths.subscription.subs -= 8; } },
+	{ id: "comfortFood", text: "Panic-ordered comfort food three nights running (-$45, bloated)",
+	  when: () => true, apply: v => { setup.charge(45); v.body.bloated = true; } },
+	{ id: "ghostShift", text: "Couldn't make yourself leave the apartment for a booked shift (-5 Rep)",
+	  when: v => !!v.player.activePath, apply: v => { const p = v.paths[v.player.activePath]; p.rep = Math.max(0, p.rep - 5); } },
+	{ id: "doomscroll", text: "Lost a whole evening doomscrolling instead of sleeping (-10 Energy)",
+	  when: () => true, apply: () => setup.updateStat("energy", -10) }
+];
+
+setup.spiralCount = function () {
+	const s = State.variables.stats;
+	if (s.mentalHealth < 15 || s.touchFatigue > 85) return 2;
+	if (s.mentalHealth < 25 || s.touchFatigue > 75) return 1;
+	return 0;
+};
+setup.rollSpirals = function () {
+	const v = State.variables;
+	const pool = setup.SPIRALS.filter(s => s.when(v)).map(s => s.id);
+	const out = [];
+	for (let i = 0; i < setup.spiralCount() && pool.length; i++) {
+		out.push(pool.splice(random(0, pool.length - 1), 1)[0]);
+	}
+	return out;
+};
+setup.applySpirals = function (plan, log) {
+	const v = State.variables;
+	if ((plan.spiral || []).length) { v.history.spiralWeeks = (v.history.spiralWeeks || 0) + 1; }
+	(plan.spiral || []).forEach(id => {
+		const s = setup.SPIRALS.find(x => x.id === id);
+		s.apply(v);
+		log.push("Burnout spiral: " + s.text + ".");
+	});
+};
+setup.spiralText = function (id) {
+	return setup.SPIRALS.find(x => x.id === id).text;
+};
+
+/* --- CLOCK RESOLUTIONS (shared by passages & the balance simulator) --- */
+setup.EVICTION_FEE = 250;      /* landlord's legal/late fee */
+setup.SUBLET_DEPOSIT = 500;    /* forfeited when you break the lease */
+
+setup.resolveRumor = function (choice) {
+	const v = State.variables;
+	const log = v.history.weeklyLog;
+	if (choice === "confide") {
+		v.network.roommateKnows = true;
+		v.network.roommateTrust = Math.clamp(v.network.roommateTrust + 15, 0, 100);
+		setup.updateStat("mentalHealth", -8);
+		v.clocks.rumor = 1;
+		log.push("Told your roommate the truth before the rumor could. She's handling the group chat now (-8 Mental Health).");
+	} else {
+		setup.updateStat("mentalHealth", -14);
+		v.clocks.rumor = 3;
+		if (random(1, 100) <= 40) {
+			setup.updateStat("opsec", -20);
+			log.push("Denied everything. Nobody believed you (-14 Mental Health, -20 OpSec).");
+		} else {
+			log.push("Denied everything. It mostly worked—for now (-14 Mental Health).");
+		}
+	}
+};
+
+setup.resolveEviction = function (choice) {
+	const v = State.variables;
+	const f = v.finances;
+	const log = v.history.weeklyLog;
+	const bill = f.rentArrears + setup.EVICTION_FEE;
+	if (choice === "pay") {
+		if (!setup.payUpkeep(bill, false)) { return false; }
+		f.rentArrears = 0;
+		v.clocks.landlord = 1;
+		setup.updateStat("mentalHealth", -6);
+		log.push("Paid " + setup.money(bill) + " in back rent and legal fees. The notice comes off the door.");
+		return true;
+	}
+	/* Break the lease: lose the deposit, move into a cramped sublet */
+	f.rentArrears = 0;
+	f.rentMonthly += 100;
+	setup.charge(setup.SUBLET_DEPOSIT);
+	setup.updateStat("mentalHealth", -18);
+	setup.updateStat("opsec", -8);
+	setup.updateStat("gpa", -0.1);
+	v.clocks.landlord = 0;
+	log.push("Evicted. Lost your deposit, moved into a sublet with three strangers (+$100/mo rent, -18 Mental Health, -8 OpSec).");
+	return true;
+};
+
+setup.resolveIRSLien = function () {
+	const v = State.variables;
+	v.finances.fafsaAidActive = false;
+	setup.updateStat("mentalHealth", -15);
+	setup.updateStat("opsec", -10);
+	v.history.weeklyLog.push("FEDERAL TAX LIEN filed. Financial aid office flagged your file; FAFSA aid revoked (-15 Mental Health, -10 OpSec).");
+};
+/* twine-user-script #6: "EconomyAndTaxes.js" */
 /* =====================================================================
    SYSTEM 4 — ECONOMY, BANKING, TAXES & GOLDEN HANDCUFFS
    ===================================================================== */
 
 /* --- STATIC PATH METADATA (10 Paths) --- */
 setup.pathData = {
-	fineArt:      { name: "Fine Art Modeling",       basePerBlock: 85,  payout: "bank",  needsSTI: false, minGear: null },
+	fineArt:      { name: "Fine Art Modeling",       basePerBlock: 105,  payout: "bank",  needsSTI: false, minGear: null },
 	bottlePromo:  { name: "Bottle Girl / Promo",     basePerBlock: 115, payout: "split", needsSTI: false, minGear: null },
-	glamour:      { name: "Glamour & Boudoir",       basePerBlock: 145, payout: "bank",  needsSTI: false, minGear: null },
-	subscription: { name: "Subscription Creator",    basePerBlock: 65,  payout: "bank",  needsSTI: false, minGear: null, softGear: "ringLight" },
-	studioCam:    { name: "Adult Studio / Cam",      basePerBlock: 105, payout: "bank",  needsSTI: true,  minGear: null },
+	glamour:      { name: "Glamour & Boudoir",       basePerBlock: 90,  payout: "bank",  needsSTI: false, minGear: null },
+	subscription: { name: "Subscription Creator",    basePerBlock: 85,  payout: "bank",  needsSTI: false, minGear: null, softGear: "ringLight" },
+	studioCam:    { name: "Adult Studio / Cam",      basePerBlock: 135, payout: "bank",  needsSTI: true,  minGear: null },
 	fetishAudio:  { name: "Fetish / Findom / Audio", basePerBlock: 120, payout: "bank",  needsSTI: false, minGear: null },
-	dancing:      { name: "Exotic Dancing",          basePerBlock: 115, payout: "cash",  needsSTI: false, minGear: "pleaserHeels" },
-	proDomme:     { name: "Pro-Domme Sessions",      basePerBlock: 225, payout: "cash",  needsSTI: false, minGear: "latexWardrobe" },
-	escorting:    { name: "Escort / Companionship",  basePerBlock: 200, payout: "cash",  needsSTI: true,  minGear: "burnerPhone" },
+	dancing:      { name: "Exotic Dancing",          basePerBlock: 340, payout: "cash",  needsSTI: false, minGear: "pleaserHeels" },
+	proDomme:     { name: "Pro-Domme Sessions",      basePerBlock: 150, payout: "cash",  needsSTI: false, minGear: "latexWardrobe" },
+	escorting:    { name: "Escort / Companionship",  basePerBlock: 420, payout: "cash",  needsSTI: true,  minGear: "burnerPhone" },
 	sugar:        { name: "Sugar Arrangement",       basePerBlock: 0,   payout: "cash",  needsSTI: false, minGear: null }
 };
 
@@ -782,7 +990,7 @@ setup.earnToBank = function (amount, taxRate) {
 	const rate = taxRate === undefined ? setup.bankTaxRate() : taxRate;
 	f.taxableIncomeYTD += amount;
 	f.taxesOwed += Math.round(amount * rate);
-	if (f.overdueTaxes > 0 && amount > 0) {
+	if (f.overdueTaxes > 0 && amount > 0 && State.variables.clocks.irs >= 3) {
 		const seized = Math.min(f.overdueTaxes, Math.round(amount * 0.5));
 		f.overdueTaxes -= seized;
 		amount -= seized;
@@ -806,7 +1014,10 @@ setup.DANCE_TIPOUT = 0.15;       /* DJ, bouncer, house mom */
 setup.DANCE_TOLL = { mental: 1, stamina: 2, readiness: 2 }; /* per block, on top of general wear */
 setup.ESCORT_MAX_BOOKINGS = 2;   /* screened clients a college town can supply per week */
 setup.ESCORT_HOTEL = 120;
+setup.CAM_TOLL = 2;              /* extra MH per cam block (live chat, trolls) */
+setup.SUB = { perSub: 2.5, gainPerBlock: 3.5, dmFloor: 30, dmPerMH: 13, churnActive: 0.10, churnIdle: 0.18 }; /* net $/sub/wk; new subs per promo block; DM drain = subs/dmPerMH once subs >= dmFloor */
 setup.ESCORT_TOLL = { mental: 6, fatigue: 10 }; /* per paid booking */
+setup.ESCORT_BAD_DATE = { chance: 7, mental: 20 }; /* % per booking; at most one bad date a week */
 
 /* Additive bonuses: body + rep + season, capped */
 setup.payMultiplier = function (pathKey, bodyMult, seasonMult) {
@@ -837,17 +1048,17 @@ setup.processWorkBlocks = function (plan, log) {
 		const sub = v.paths.subscription;
 		/* Weekly churn: ~10% if actively posting, ~18% if neglected */
 		const activelyPosting = (pathKey === "subscription" && plan.work > 0) || plan.buildBacklog;
-		const lostSubs = Math.floor(sub.subs * (activelyPosting ? 0.10 : 0.18));
+		const lostSubs = Math.floor(sub.subs * (activelyPosting ? setup.SUB.churnActive : setup.SUB.churnIdle));
 		sub.subs = Math.max(0, sub.subs - lostSubs);
 		/* Net after the 20% platform cut: ~$2.25/wk per active sub */
-		const passive = Math.round(sub.subs * 2.25 * (sub.shadowbanned ? 0.45 : 1.0));
+		const passive = Math.round(sub.subs * setup.SUB.perSub * (sub.shadowbanned ? 0.45 : 1.0));
 		if (passive > 0) {
 			setup.earnToBank(passive);
 			log.push("Subscriptions: " + sub.subs + " active (-" + lostSubs + " churned) paid +$" + passive + " net.");
 		}
 		/* DM / chatting emotional labor scales with audience size */
-		if (sub.subs >= 50) {
-			const chatDrain = Math.min(12, Math.floor(sub.subs / 25));
+		if (sub.subs >= setup.SUB.dmFloor) {
+			const chatDrain = Math.min(12, Math.floor(sub.subs / setup.SUB.dmPerMH));
 			setup.updateStat("mentalHealth", -chatDrain);
 			setup.updateStat("energy", -chatDrain);
 			log.push("Managing subscriber DMs drained -" + chatDrain + " Energy & Mental Health.");
@@ -918,6 +1129,8 @@ setup.processWorkBlocks = function (plan, log) {
 		} else {
 			const ppm = plan.work * setup.SUGAR_PPM;
 			setup.earnCash(ppm);
+			/* Performing devotion for someone you don't love is work too */
+			setup.updateStat("mentalHealth", -setup.SUGAR_TOLL * plan.work);
 			log.push(plan.work >= 2 ? "Dinners and dates with your benefactor (+" + setup.money(ppm) + " in per-meet gifts)." : "Barely made time for your benefactor this week (+" + setup.money(ppm) + ").");
 		}
 		return;
@@ -977,13 +1190,22 @@ setup.processWorkBlocks = function (plan, log) {
 		earned -= hotel;
 		setup.updateStat("mentalHealth", -setup.ESCORT_TOLL.mental * bookings); /* on top of general work wear */
 		setup.updateStat("touchFatigue", setup.ESCORT_TOLL.fatigue * bookings);
+		/* Tail risk: screening catches most bad clients, not all */
+		for (let b = 0; b < bookings; b++) {
+			if (random(1, 100) <= setup.ESCORT_BAD_DATE.chance) {
+				setup.updateStat("mentalHealth", -setup.ESCORT_BAD_DATE.mental);
+				setup.updateStat("touchFatigue", 15);
+				log.push("One booking went bad: he pushed past every boundary you'd agreed on. You got out, but you're not okay (-" + setup.ESCORT_BAD_DATE.mental + " Mental Health).");
+				break;
+			}
+		}
 		log.push(bookings + " screened booking" + (bookings === 1 ? "" : "s") + " (hotel rooms -" + setup.money(hotel) + ")"
 			+ (plan.work > bookings ? "; " + (plan.work - bookings) + " blocks went to unpaid screening, ads and travel." : "."));
 	}
 
 	if (pathKey === "studioCam") {
 		/* Total −4 MH/block = general work wear (−2) + live chat & trolls (−2) */
-		setup.updateStat("mentalHealth", -2 * plan.work);
+		setup.updateStat("mentalHealth", -setup.CAM_TOLL * plan.work);
 		const exposed = (v.body.gear.burnerPhone ? 0 : 1) + (v.body.gear.dmcaService ? 0 : 1);
 		if (exposed) {
 			setup.updateStat("opsec", -exposed);
@@ -994,9 +1216,14 @@ setup.processWorkBlocks = function (plan, log) {
 	if (pathKey === "subscription") {
 		/* Saturation: harder to net new subs past ~80 without collabs or seasonal booms */
 		const saturation = Math.max(0.25, 1 - (v.paths.subscription.subs / 180));
-		const newSubs = Math.max(1, Math.round(plan.work * 3.5 * bodyMult * seasonMult * saturation));
+		const newSubs = Math.max(1, Math.round(plan.work * setup.SUB.gainPerBlock * bodyMult * seasonMult * saturation));
 		v.paths.subscription.subs += newSubs;
 		log.push("Subscription promo gained +" + newSubs + " new subscribers (Total: " + v.paths.subscription.subs + ").");
+	}
+
+	/* Working a visible path without separation gear feeds the rumor mill */
+	if (setup.PATH_TIERS[pathKey] >= 2 && !(v.body.gear.wigOwned && v.body.gear.burnerPhone) && random(1, 100) <= 35) {
+		setup.tickClock("rumor", 1, log, "someone thinks they recognized you");
 	}
 
 	/* 7. ROUTE PAYOUT TO BANK VS. CASH STASH & APPLY TAXES */
@@ -1013,11 +1240,12 @@ setup.addLifestyleCreep = function (monthlyDelta) {
 setup.FAFSA_LIMIT = 14000;
 setup.SUGAR_RISK_MAINTAINED = 5;  /* % weekly breakup chance with 2+ blocks of upkeep */
 setup.SUGAR_RISK_NEGLECTED = 22;  /* % with 0–1 blocks */
-setup.SUGAR_PPM = 85;             /* per-meet gift per maintenance block, on top of allowance */
+setup.SUGAR_PPM = 240;            /* per-meet gift per maintenance block, on top of allowance */
+setup.SUGAR_TOLL = 0.5;           /* extra MH per maintenance block (performed intimacy) */
 setup.IRS_MIN_OVERDUE = 300;
 setup.IRS_PENALTY = 0.15;
 setup.AUDIT_CASH_THRESHOLD = 4000;
-setup.AUDIT_BACKTAX = 0.22;
+setup.AUDIT_BACKTAX = 0.40;  /* back tax + accuracy penalty + interest: worse than laundering at 25% */
 
 setup.checkQuarterlyFinances = function (log) {
 	const v = State.variables;
@@ -1038,21 +1266,23 @@ setup.checkQuarterlyFinances = function (log) {
 		log.push("QUARTER CLOSED: " + setup.money(f.overdueTaxes) + " in taxes is now OVERDUE. Pay it in the Banking Menu before you lock next week's schedule, or the IRS acts.");
 	}
 
-	/* Enforcement one week later (Weeks 9, 17, 25, 33) */
-	if (wk > 1 && (wk - 1) % 8 === 0 && f.overdueTaxes > setup.IRS_MIN_OVERDUE) {
+	/* IRS enforcement: one week after each quarter closes (9, 17, 25, 33),
+	   then monthly letters (13, 21, 29) while anything stays overdue */
+	if (wk > 1 && (wk - 1) % 4 === 0 && f.overdueTaxes > setup.IRS_MIN_OVERDUE) {
 		const penalty = Math.round(f.overdueTaxes * setup.IRS_PENALTY);
 		f.overdueTaxes += penalty;
-		setup.updateStat("mentalHealth", -12);
-		setup.updateStat("opsec", -12); /* certified IRS mail to the parents' address */
-		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " (15%). Certified letter mailed home (-12 OpSec, -12 Mental Health).");
-		const seized = Math.min(Math.max(0, f.bank), f.overdueTaxes);
-		if (seized > 0) {
-			f.bank -= seized;
-			f.overdueTaxes -= seized;
-			log.push("IRS BANK LEVY: " + setup.money(seized) + " seized from checking.");
-		}
-		if (f.overdueTaxes > 0) {
-			log.push("Still owe " + setup.money(f.overdueTaxes) + " overdue: 50% of future bank deposits will be garnished until it's cleared.");
+		setup.tickClock("irs", 1, log, "another unpaid notice");
+		setup.updateStat("mentalHealth", -8);
+		setup.updateStat("opsec", -6); /* IRS mail goes to the parents' address */
+		log.push("IRS LATE PENALTY: +" + setup.money(penalty) + " (15%). Letter mailed home (-6 OpSec, -8 Mental Health).");
+		if (v.clocks.irs >= 3) {
+			const seized = Math.min(Math.max(0, f.bank), f.overdueTaxes);
+			if (seized > 0) {
+				f.bank -= seized;
+				f.overdueTaxes -= seized;
+				log.push("IRS BANK LEVY: " + setup.money(seized) + " seized from checking.");
+			}
+			if (f.overdueTaxes > 0) { log.push("50% of future bank deposits will be garnished until the overdue balance is cleared."); }
 		}
 	}
 
@@ -1118,7 +1348,18 @@ setup.BANK_SERVICES = [
 		f.overdueTaxes -= overdue;
 		f.taxesOwed -= pay - overdue;
 		f.bank -= pay;
+		if (f.overdueTaxes <= 0 && v.clocks.irs > 0 && v.clocks.irs < 4) { v.clocks.irs = 0; }
 		return setup.taxesDue() > 0 ? { warn: "Paid " + setup.money(pay) + " (overdue first). Still owe " + setup.money(setup.taxesDue()) + "." } : "Taxes paid in full!";
+	  } },
+
+	{ id: "payArrears", section: "cash", cost: 0,
+	  label: v => "Pay Back Rent (" + setup.money(v.finances.rentArrears) + ") — calms your landlord",
+	  available: v => v.finances.rentArrears > 0,
+	  apply: v => {
+		if (!setup.payUpkeep(v.finances.rentArrears, false)) { return { warn: "You don't have " + setup.money(v.finances.rentArrears) + " yet." }; }
+		v.finances.rentArrears = 0;
+		setup.tickClock("landlord", -1);
+		return "Back rent paid. Your landlord's texts get noticeably friendlier.";
 	  } },
 
 	/* 2. Gear & OpSec Tech Stack (write-offs = 25% of cost) */
@@ -1144,7 +1385,7 @@ setup.BANK_SECTIONS = [
 	{ key: "cash", title: "1. Manage Cash & Taxes" },
 	{ key: "gear", title: "2. Gear & OpSec Tech Stack (Business Tax Write-Offs!)", note: "Gear purchases deduct 25% of the cost from your Taxes Owed." }
 ];
-/* twine-user-script #6: "IntimacyAndScenes.js" */
+/* twine-user-script #7: "IntimacyAndScenes.js" */
 /* =====================================================================
    INTIMACY LAYER — heat setting, touch fatigue, 3-beat sessions
    Same choices, stats and payouts at every heat level; only prose changes.
@@ -1352,13 +1593,14 @@ setup.settleSession = function () {
 	return s.settled;
 };
 
+setup.AFTERCARE = { mental: 7, fatigue: 6 }; /* rewards not rushing past decompression */
 setup.decompress = function (aftercare) {
 	const v = State.variables;
 	const s = v.scene;
 	if (aftercare) {
-		setup.updateStat("mentalHealth", 5);
+		setup.updateStat("mentalHealth", setup.AFTERCARE.mental);
 		setup.updateStat("energy", 3);
-		setup.updateStat("touchFatigue", -3);
+		setup.updateStat("touchFatigue", -setup.AFTERCARE.fatigue);
 	} else if (s.mode === "camera") {
 		v.finances.backlogCount += 1;
 		setup.updateStat("energy", -8);
@@ -1408,7 +1650,7 @@ setup.heatOptions = function () {
 	labels.forEach(l => { out[l] = l; });
 	return out;
 };
-/* twine-user-script #7: "Menus.js" */
+/* twine-user-script #8: "Menus.js" */
 /* =====================================================================
    SHARED MENU ENGINE — runs any catalog of purchasable services
    (setup.BODY_SERVICES, setup.BANK_SERVICES, ...). Results are shown
@@ -1443,7 +1685,7 @@ setup.runService = function (catalogName, id) {
 	else { setup.flash("warn", r.warn); }
 	return true;
 };
-/* twine-user-script #8: "OpSecAndStorylets.js" */
+/* twine-user-script #9: "OpSecAndStorylets.js" */
 /* =====================================================================
    SYSTEM 5 — OPSEC, COLLABORATORS & STORYLET ENGINE
    ===================================================================== */
@@ -1520,6 +1762,10 @@ setup.storyletCatalog = [
 	  condition: (v, plan) => plan.work > 0 && !v.body.gear.burnerPhone && ["subscription", "glamour", "studioCam", "escorting"].includes(v.player.activePath) },
 	{ id: "crisis_surgery_rumors", passage: "Event_SurgeryCampusRumors", priority: 100, once: true,
 	  condition: v => v.body.mods.implants && v.body.mods.recoveryWeeks === 1 },
+	/* Danger clocks filling up */
+	{ id: "clock_rumor_full", passage: "Event_RumorConfrontation", priority: 110, once: false, condition: () => setup.clockFull("rumor") },
+	{ id: "clock_landlord_full", passage: "Event_EvictionNotice", priority: 110, once: false, condition: () => setup.clockFull("landlord") },
+	{ id: "clock_irs_full", passage: "Event_IRSLien", priority: 105, once: true, condition: () => setup.clockFull("irs") },
 	{ id: "crisis_opsec_warning", passage: "Event_OpSecCloseCall", priority: 95, once: false,
 	  condition: v => v.stats.opsec <= 30 },
 	{ id: "season_midterm_crunch", passage: "Event_MidtermVsMoney", priority: 60, once: false,
@@ -1594,7 +1840,7 @@ setup.selectWeeklyEvents = function (plan) {
 setup.forceStorylet = function (passage) {
 	State.variables.eventQueue.unshift(passage);
 };
-/* twine-user-script #9: "Progression.js" */
+/* twine-user-script #10: "Progression.js" */
 /* =====================================================================
    PROGRESSION — path tiers, contact routes, poaching, Visual Polish,
    and the Veteran Mentor. High-tier paths can't be cold-unlocked.
@@ -1766,7 +2012,7 @@ setup.coffeeWithMentor = function () {
 	v.network.mentorLastCoffee = v.calendar.week;
 	setup.flash("ok", setup.MENTOR_NAME + " listens, laughs, and tells you three things nobody else would. (+" + c.trust + " trust, now " + v.network.mentorTrust + "; +3 Mental Health)");
 };
-/* twine-user-script #10: "SessionProse.js" */
+/* twine-user-script #11: "SessionProse.js" */
 /* =====================================================================
    SESSION PROSE — fade & sensual tiers. Keys: "perform.<mode>.<style>".
    Kept non-graphic. Explicit text goes in src/js/00_explicit_prose.js.
@@ -1797,13 +2043,15 @@ setup.SESSION_PROSE = {
 		sensual: "You put yourself on autopilot. Your body stays in the room and does what it agreed to; the rest of you walks out to the hallway, leans against the wall, and waits for it to be over."
 	}
 };
-/* twine-user-script #11: "TimeAndRoutine.js" */
+/* twine-user-script #12: "TimeAndRoutine.js" */
 /* =====================================================================
    SYSTEM 2 — WEEKLY CORE LOOP: planner math, auto-resolution, rent
    ===================================================================== */
 
 setup.BASE_BLOCKS = 21;
-setup.REST = { energyPerBlock: 3, energyCap: 18, mentalPerBlock: 3, mentalCap: 15 }; /* diminishing returns */
+setup.WEEK1_FEES = 150; /* leaves ~$210: scary, but a $180 ring light is still reachable */
+setup.STRESS = { normal: 7, exams: 14, breakWeek: 2, workWear: 2 }; /* weekly MH loss; workWear is per work block */
+setup.REST = { energyPerBlock: 3, energyCap: 18, mentalPerBlock: 4, mentalCap: 16 }; /* diminishing returns */
 setup.ALLNIGHTER_BLOCKS = 3;
 
 setup.PLAN_CATEGORIES = [
@@ -1832,9 +2080,11 @@ setup.newPlan = function () {
 	const v = State.variables;
 	const req = setup.studyRequirement();
 	const recovering = v.body.mods.recoveryWeeks > 0;
+	const spiral = setup.rollSpirals();
 	const p = {
 		week: v.calendar.week,
-		maxBlocks: setup.BASE_BLOCKS,
+		spiral: spiral,               /* blocks Maya loses to burnout this week */
+		maxBlocks: setup.BASE_BLOCKS - spiral.length,
 		allNighters: false,
 		buildBacklog: false,
 		study: req,
@@ -1867,7 +2117,7 @@ setup.planAdjust = function (p, key, delta) {
 };
 setup.planSetAllNighters = function (p, on) {
 	p.allNighters = on;
-	p.maxBlocks = setup.BASE_BLOCKS + (on ? setup.ALLNIGHTER_BLOCKS : 0);
+	p.maxBlocks = setup.BASE_BLOCKS + (on ? setup.ALLNIGHTER_BLOCKS : 0) - (p.spiral || []).length;
 	let over = setup.planUsed(p) - p.maxBlocks;
 	for (const key of setup.PLAN_TRIM_ORDER) {
 		if (over <= 0) { break; }
@@ -1895,10 +2145,13 @@ setup.resolveWeek = function (plan) {
 	const log = [];
 	v.history.weeklyLog = [];
 
-	/* 0. WEEK 1: SYLLABUS & LAB FEES */
+	/* 0a. BURNOUT SPIRALS rolled on Monday */
+	setup.applySpirals(plan, log);
+
+	/* 0b. WEEK 1: SYLLABUS & LAB FEES */
 	if (v.calendar.week === 1) {
-		setup.charge(220);
-		log.push("Syllabus week: textbooks, course software codes and a lab kit (-$220).");
+		setup.charge(setup.WEEK1_FEES);
+		log.push("Syllabus week: textbooks, course software codes and a lab kit (-" + setup.money(setup.WEEK1_FEES) + ").");
 	}
 
 	/* 1. SLEEP & DIET EFFECTS */
@@ -1929,8 +2182,8 @@ setup.resolveWeek = function (plan) {
 
 	/* 2. BASELINE COLLEGE STRESS (higher during midterms/finals) + work wear */
 	const exams = v.calendar.seasonTag === "midterms" || v.calendar.seasonTag === "finals";
-	setup.updateStat("mentalHealth", exams ? -14 : -7);
-	setup.updateStat("mentalHealth", -(plan.work * 2));
+	setup.updateStat("mentalHealth", -(exams ? setup.STRESS.exams : setup.isBreakWeek() ? setup.STRESS.breakWeek : setup.STRESS.normal));
+	setup.updateStat("mentalHealth", -(plan.work * setup.STRESS.workWear));
 
 	/* 3. REALISTIC GPA CURVE (4.0 requires heavy studying + energy) */
 	if (!setup.isBreakWeek()) {
@@ -2003,28 +2256,12 @@ setup.resolveWeek = function (plan) {
 
 	v.history.weeklyLog = log;
 
+	/* Ending the work week empty counts toward Breaking Point,
+	   even if a weekend scene props you back up */
+	if (v.stats.mentalHealth <= 0) { v.history.hitZero = true; }
+
 	/* 11. BUILD THE FLASHPOINT EVENT QUEUE (System 5) */
 	v.eventQueue = setup.selectWeeklyEvents(plan);
-};
-
-/* --- MONTHLY RENT (every 4th week, from SundaySummary) --- */
-/* Bank pays first; if short, cash is deposited to cover it (OpSec risk). */
-setup.payRent = function () {
-	const f = State.variables.finances;
-	const due = f.rentMonthly;
-	if (f.bank >= due) {
-		f.bank -= due;
-		return { status: "bank", due: due };
-	}
-	if (setup.getTotalMoney() >= due) {
-		const needed = due - Math.max(0, f.bank);
-		f.bank = Math.max(0, f.bank) - (due - needed);
-		f.cashStash -= needed;
-		setup.updateStat("opsec", -5);
-		return { status: "cash", due: due, fromCash: needed };
-	}
-	setup.updateStat("mentalHealth", -25);
-	return { status: "short", due: due };
 };
 
 setup.advanceWeek = function () {
@@ -2081,6 +2318,7 @@ setup.advanceWeek = function () {
 	rentMonthly: 850,
 	lifestyleBaseline: 300,/* Extra monthly spending (grows with Lifestyle Creep) */
 	taxableIncomeYTD: 0,   /* 1099 income tracked for Taxes &amp; FAFSA */
+	rentArrears: 0,        /* Unpaid rent carried into the next month */
 	taxesOwed: 0,          /* This quarter&#39;s estimated tax */
 	overdueTaxes: 0,       /* Unpaid from closed quarters: penalties, levies, 50% garnishment */
 	unreportedCash: 0,     /* Cash income never deposited cleanly — triggers lifestyle audits */
@@ -2169,8 +2407,15 @@ setup.advanceWeek = function () {
 /* --- 8. EVENT TRACKING &amp; LOGS --- */
 &lt;&lt;set $history = {
 	seenEvents: [],        /* IDs of one-off Storylets so they don&#39;t repeat */
-	weeklyLog: []          /* Summary bullet points shown every Sunday night */
+	weeklyLog: [],         /* Summary bullet points shown every Sunday night */
+	opsecMark: 95,         /* OpSec at the start of the week (rumor clock) */
+	endedWeek: 0,
+	hitZero: false,        /* Mental Health touched 0 this week (Breaking Point clock) */          /* Guards setup.endOfWeek() against double runs */
+	endReport: null
 }&gt;&gt;
+
+/* --- DANGER CLOCKS (see ClocksAndSpirals.js) --- */
+&lt;&lt;set $clocks = { breaking: 0, rumor: 0, irs: 0, landlord: 0 }&gt;&gt;
 
 /* --- 9. PERSONAL LIFE (kept separate from work) --- */
 &lt;&lt;set $personal = {
@@ -2201,6 +2446,11 @@ setup.advanceWeek = function () {
 &lt;p class=&quot;subtext&quot;&gt;Semester: $calendar.semester | Recommended Study Blocks: &lt;strong&gt;_req&lt;/strong&gt;&lt;/p&gt;
 &lt;&lt;if $body.mods.recoveryWeeks &gt; 0&gt;&gt;
 	&lt;div class=&quot;alert-box&quot;&gt;&lt;strong&gt;Medical Recovery Active ($body.mods.recoveryWeeks weeks left):&lt;/strong&gt; No Gym or physical Work shifts this week. Rely on your Content Backlog ($finances.backlogCount sets saved).&lt;/div&gt;
+&lt;&lt;/if&gt;&gt;
+&lt;&lt;if $draftPlan.spiral.length&gt;&gt;
+	&lt;div class=&quot;alert-box spiral-box&quot;&gt;&lt;strong&gt;You&#39;re fraying. Maya overrode your plan:&lt;/strong&gt;
+	&lt;ul&gt;&lt;&lt;for _sid range $draftPlan.spiral&gt;&gt;&lt;li&gt;&lt;&lt;= setup.spiralText(_sid)&gt;&gt;&lt;/li&gt;&lt;&lt;/for&gt;&gt;&lt;/ul&gt;
+	&lt;span class=&quot;subtext&quot;&gt;−&lt;&lt;= $draftPlan.spiral.length&gt;&gt; time block&lt;&lt;if $draftPlan.spiral.length &gt; 1&gt;&gt;s&lt;&lt;/if&gt;&gt; this week. Get Mental Health above 25 and Touch Fatigue under 75 to take the wheel back.&lt;/span&gt;&lt;/div&gt;
 &lt;&lt;/if&gt;&gt;
 &lt;div id=&quot;planner-ui&quot;&gt;&lt;&lt;include &quot;PlannerWidget&quot;&gt;&gt;&lt;/div&gt;</tw-passagedata><tw-passagedata pid="3" name="PlannerWidget" tags="nobr" position="350,100" size="100,100">&lt;&lt;set _p = $draftPlan&gt;&gt;
 &lt;&lt;set _avail = setup.planAvailable(_p)&gt;&gt;
@@ -2261,9 +2511,10 @@ setup.advanceWeek = function () {
 	&lt;&lt;for _entry range $history.weeklyLog&gt;&gt;&lt;li&gt;_entry&lt;/li&gt;&lt;&lt;/for&gt;&gt;
 &lt;/ul&gt;
 
-/* MONTHLY RENT CHECK (Every 4th Week) */
-&lt;&lt;if $calendar.week % 4 === 0&gt;&gt;
-	&lt;&lt;set _rent = setup.payRent()&gt;&gt;
+/* MONTHLY RENT &amp; RUMOR CHECK (idempotent per week) */
+&lt;&lt;set _end = setup.endOfWeek()&gt;&gt;
+&lt;&lt;if _end.rent&gt;&gt;
+	&lt;&lt;set _rent = _end.rent&gt;&gt;
 	&lt;div class=&quot;bill-box&quot;&gt;
 		&lt;strong&gt;Monthly Rent Due: &lt;&lt;= setup.money(_rent.due)&gt;&gt;&lt;/strong&gt;&lt;br&gt;
 		&lt;&lt;if _rent.status === &quot;bank&quot;&gt;&gt;
@@ -2271,10 +2522,16 @@ setup.advanceWeek = function () {
 		&lt;&lt;elseif _rent.status === &quot;cash&quot;&gt;&gt;
 			Bank was short! You deposited &lt;&lt;= setup.money(_rent.fromCash)&gt;&gt; from your Cash Stash to cover rent (risks bank/roommate questions, -5 OpSec).
 		&lt;&lt;else&gt;&gt;
-			&lt;span class=&quot;danger&quot;&gt;You cannot afford rent! Eviction warning &amp; severe stress (-25 Mental Health).&lt;/span&gt;
+			&lt;&lt;if _rent.consecutive&gt;&gt;
+				&lt;span class=&quot;danger&quot;&gt;Short on rent again.&lt;/span&gt; Arrears are now &lt;&lt;= setup.money(_rent.arrears)&gt;&gt;. Your landlord stopped being polite (-_rent.mh Mental Health).
+			&lt;&lt;else&gt;&gt;
+				&lt;span class=&quot;warn&quot;&gt;You can&#39;t cover rent this month.&lt;/span&gt; Your landlord gives you a warning and a deadline: &lt;&lt;= setup.money(_rent.arrears)&gt;&gt; in arrears (-_rent.mh Mental Health).
+			&lt;&lt;/if&gt;&gt;
+			Pay it back from the Banking menu.
 		&lt;&lt;/if&gt;&gt;
 	&lt;/div&gt;
 &lt;&lt;/if&gt;&gt;
+&lt;&lt;include &quot;ClockStrip&quot;&gt;&gt;
 
 &lt;&lt;if $finances.bank &lt; 0&gt;&gt;
 	&lt;div class=&quot;bill-box&quot;&gt;&lt;span class=&quot;danger&quot;&gt;Overdrawn:&lt;/span&gt; your bank account is at &lt;&lt;= setup.money($finances.bank)&gt;&gt;. Deposit cash or earn digital income before rent.&lt;/div&gt;
@@ -2285,7 +2542,7 @@ setup.advanceWeek = function () {
 /* CRITICAL STATE CHECKS (OpSec / Burnout / Graduation) */
 &lt;&lt;if $stats.opsec &lt;= 0&gt;&gt;
 	&lt;&lt;goto &quot;Crisis_Outed&quot;&gt;&gt;
-&lt;&lt;elseif $stats.mentalHealth &lt;= 0&gt;&gt;
+&lt;&lt;elseif setup.clockFull(&quot;breaking&quot;)&gt;&gt;
 	&lt;&lt;goto &quot;Crisis_Burnout&quot;&gt;&gt;
 &lt;&lt;elseif $calendar.week &gt;= setup.TOTAL_WEEKS&gt;&gt;
 	&lt;&lt;button &quot;Graduation Day →&quot; &quot;Epilogue_Generator&quot;&gt;&gt;&lt;&lt;/button&gt;&gt;
@@ -2293,7 +2550,17 @@ setup.advanceWeek = function () {
 	&lt;&lt;button `&quot;Advance to Week &quot; + ($calendar.week + 1)` &quot;WeeklyPlanner&quot;&gt;&gt;
 		&lt;&lt;run setup.advanceWeek()&gt;&gt;
 	&lt;&lt;/button&gt;&gt;
-&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="7" name="Flash" tags="widget nobr" position="850,100" size="100,100">&lt;&lt;widget &quot;flash&quot;&gt;&gt;
+&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="7" name="ClockStrip" tags="nobr" position="850,100" size="100,100">&lt;div class=&quot;clock-strip&quot;&gt;
+&lt;&lt;for _ck range Object.keys(setup.CLOCKS)&gt;&gt;&lt;&lt;capture _ck&gt;&gt;
+	&lt;&lt;set _def = setup.CLOCKS[_ck]&gt;&gt;
+	&lt;&lt;set _val = $clocks[_ck]&gt;&gt;
+	&lt;div @class=&quot;&#39;clock&#39; + (_val &gt;= _def.segments ? &#39; full&#39; : _val &gt;= _def.segments - 1 ? &#39; near&#39; : &#39;&#39;)&quot; @title=&quot;_def.hint&quot;&gt;
+		&lt;span class=&quot;clock-label&quot;&gt;_def.label&lt;/span&gt;
+		&lt;span class=&quot;clock-segs&quot;&gt;&lt;&lt;for _i to 0; _i &lt; _def.segments; _i++&gt;&gt;&lt;span @class=&quot;&#39;seg&#39; + (_i &lt; _val ? &#39; on&#39; : &#39;&#39;)&quot;&gt;&lt;/span&gt;&lt;&lt;/for&gt;&gt;&lt;/span&gt;
+		&lt;span class=&quot;clock-count&quot;&gt;_val/_def.segments&lt;/span&gt;
+	&lt;/div&gt;
+&lt;&lt;/capture&gt;&gt;&lt;&lt;/for&gt;&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="8" name="Flash" tags="widget nobr" position="975,100" size="100,100">&lt;&lt;widget &quot;flash&quot;&gt;&gt;
 	&lt;&lt;if $ui.flash&gt;&gt;
 		&lt;p @class=&quot;$ui.flash.type + &#39; flash&#39;&quot;&gt;$ui.flash.msg&lt;/p&gt;
 		&lt;&lt;set $ui.flash = null&gt;&gt;
@@ -2310,7 +2577,7 @@ setup.advanceWeek = function () {
 		&lt;/li&gt;
 	&lt;&lt;/capture&gt;&gt;&lt;&lt;/for&gt;&gt;
 	&lt;/ul&gt;
-&lt;&lt;/widget&gt;&gt;</tw-passagedata><tw-passagedata pid="8" name="BodyCareMenu" tags="nobr" position="975,100" size="100,100">&lt;h2&gt;Body, Salon &amp; Private Clinic&lt;/h2&gt;
+&lt;&lt;/widget&gt;&gt;</tw-passagedata><tw-passagedata pid="9" name="BodyCareMenu" tags="nobr" position="1100,100" size="100,100">&lt;h2&gt;Body, Salon &amp; Private Clinic&lt;/h2&gt;
 &lt;p&gt;Bank: &lt;strong&gt;&lt;&lt;= setup.money($finances.bank)&gt;&gt;&lt;/strong&gt; | Cash Stash: &lt;strong&gt;&lt;&lt;= setup.money($finances.cashStash)&gt;&gt;&lt;/strong&gt;
 &lt;span class=&quot;subtext&quot;&gt;(Salons &amp; private clinics take your Cash Stash first—leaving zero bank trail.)&lt;/span&gt;&lt;/p&gt;
 &lt;&lt;flash&gt;&gt;
@@ -2320,7 +2587,7 @@ Last STI panel: &lt;&lt;if $body.stiPanelDays &gt; 100&gt;&gt;never&lt;&lt;else&
 	&lt;h3&gt;_sec.title&lt;/h3&gt;
 	&lt;&lt;serviceList &quot;BODY_SERVICES&quot; _sec.key &quot;BodyCareMenu&quot;&gt;&gt;
 &lt;&lt;/for&gt;&gt;
-&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="9" name="BankingAndGearMenu" tags="nobr" position="1100,100" size="100,100">&lt;h2&gt;Finances, Taxes &amp; Gear Shop&lt;/h2&gt;
+&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="10" name="BankingAndGearMenu" tags="nobr" position="1225,100" size="100,100">&lt;h2&gt;Finances, Taxes &amp; Gear Shop&lt;/h2&gt;
 &lt;p&gt;&lt;strong&gt;Bank:&lt;/strong&gt; &lt;&lt;= setup.money($finances.bank)&gt;&gt; |
 &lt;strong&gt;Cash Stash:&lt;/strong&gt; &lt;&lt;= setup.money($finances.cashStash)&gt;&gt; |
 &lt;strong&gt;Goal:&lt;/strong&gt; &lt;&lt;= setup.money(setup.getTotalMoney())&gt;&gt; / &lt;&lt;= setup.money($player.goalAmount)&gt;&gt;&lt;/p&gt;
@@ -2332,7 +2599,7 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 	&lt;&lt;if _sec.note&gt;&gt;&lt;p class=&quot;subtext&quot;&gt;_sec.note&lt;/p&gt;&lt;&lt;/if&gt;&gt;
 	&lt;&lt;serviceList &quot;BANK_SERVICES&quot; _sec.key &quot;BankingAndGearMenu&quot;&gt;&gt;
 &lt;&lt;/for&gt;&gt;
-&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="10" name="NetworkAndCollabs" tags="nobr" position="1225,100" size="100,100">&lt;h2&gt;Whisper Network &amp; Collaborators&lt;/h2&gt;
+&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="11" name="NetworkAndCollabs" tags="nobr" position="100,225" size="100,100">&lt;h2&gt;Whisper Network &amp; Collaborators&lt;/h2&gt;
 &lt;p&gt;&lt;strong&gt;Roommate Trust:&lt;/strong&gt; $network.roommateTrust% (&lt;&lt;= $network.roommateKnows ? &quot;knows your secret&quot; : &quot;doesn&#39;t know&quot;&gt;&gt;) |
 &lt;strong&gt;Veteran Mentor:&lt;/strong&gt; &lt;&lt;if $network.mentorUnlocked&gt;&gt;Trust $network.mentorTrust%&lt;&lt;else&gt;&gt;Not yet met&lt;&lt;/if&gt;&gt;&lt;/p&gt;
 &lt;&lt;flash&gt;&gt;
@@ -2365,7 +2632,7 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 		&lt;&lt;/if&gt;&gt;
 	&lt;/div&gt;
 &lt;&lt;/capture&gt;&gt;&lt;&lt;/for&gt;&gt;
-&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="11" name="ExplorePaths" tags="nobr" position="100,225" size="100,100">&lt;h2&gt;Career Paths&lt;/h2&gt;
+&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="12" name="ExplorePaths" tags="nobr" position="225,225" size="100,100">&lt;h2&gt;Career Paths&lt;/h2&gt;
 &lt;p&gt;Tier 1 paths are open to anyone. Higher tiers need a &lt;strong&gt;contact&lt;/strong&gt;, a &lt;strong&gt;mentor&lt;/strong&gt;, or getting &lt;strong&gt;poached&lt;/strong&gt; when you look the part. Your Visual Polish right now: &lt;strong&gt;&lt;&lt;= setup.getVisualPolish()&gt;&gt;&lt;/strong&gt; &lt;span class=&quot;hint&quot;&gt;(readiness, grooming, nails, styling; never your measurements)&lt;/span&gt;&lt;/p&gt;
 &lt;&lt;flash&gt;&gt;
 &lt;&lt;for _tier range [1, 2, 3]&gt;&gt;
@@ -2400,7 +2667,7 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 	&lt;&lt;/capture&gt;&gt;&lt;&lt;/if&gt;&gt;&lt;&lt;/for&gt;&gt;
 	&lt;/ul&gt;
 &lt;&lt;/for&gt;&gt;
-&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="12" name="Start" tags="" position="225,225" size="100,100">&lt;h1&gt;DOUBLE EXPOSURE&lt;/h1&gt;
+&lt;p&gt;[[Return to Monday Planner|WeeklyPlanner]]&lt;/p&gt;</tw-passagedata><tw-passagedata pid="13" name="Start" tags="" position="350,225" size="100,100">&lt;h1&gt;DOUBLE EXPOSURE&lt;/h1&gt;
 &lt;p&gt;&lt;em&gt;It’s the Sunday night before Fall Semester begins. Your bursar portal is flashing a red balance, your rent just went up $150, and a campus coffee-shop wage won&#39;t pay the bills without tanking your GPA.&lt;/em&gt;&lt;/p&gt;
 &lt;p&gt;You’re 21, sharp, and ready to look at options most people only whisper about—on your own terms.&lt;/p&gt;
 
@@ -2471,7 +2738,7 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 		&lt;&lt;run setup.validateState()&gt;&gt;
 		&lt;&lt;goto &quot;WeeklyPlanner&quot;&gt;&gt;
 	&lt;&lt;/if&gt;&gt;
-&lt;&lt;/button&gt;&gt;</tw-passagedata><tw-passagedata pid="13" name="StoryCaption" tags="nobr" position="350,225" size="100,100">&lt;div class=&quot;hud-header&quot;&gt;
+&lt;&lt;/button&gt;&gt;</tw-passagedata><tw-passagedata pid="14" name="StoryCaption" tags="nobr" position="475,225" size="100,100">&lt;div class=&quot;hud-header&quot;&gt;
 	&lt;strong&gt;$player.name&lt;/strong&gt; &lt;em&gt;(&quot;$player.persona&quot;)&lt;/em&gt;&lt;br&gt;
 	&lt;span class=&quot;subtext&quot;&gt;Week $calendar.week / &lt;&lt;= setup.TOTAL_WEEKS&gt;&gt; — $calendar.semester&lt;/span&gt;
 &lt;/div&gt;
@@ -2481,7 +2748,7 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 	&lt;&lt;button &quot;Ledger&quot;&gt;&gt;&lt;&lt;set $hudTab = &quot;ledger&quot;&gt;&gt;&lt;&lt;replace &quot;#hud-panel&quot;&gt;&gt;&lt;&lt;include &quot;HUD_Content&quot;&gt;&gt;&lt;&lt;/replace&gt;&gt;&lt;&lt;/button&gt;&gt;
 &lt;/div&gt;
 &lt;div id=&quot;hud-panel&quot;&gt;&lt;&lt;include &quot;HUD_Content&quot;&gt;&gt;&lt;/div&gt;
-&lt;&lt;if $debugMode&gt;&gt;&lt;&lt;include &quot;DebugBar&quot;&gt;&gt;&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="14" name="HUD_Content" tags="nobr" position="475,225" size="100,100">&lt;&lt;if $hudTab === &quot;life&quot;&gt;&gt;
+&lt;&lt;if $debugMode&gt;&gt;&lt;&lt;include &quot;DebugBar&quot;&gt;&gt;&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="15" name="HUD_Content" tags="nobr" position="600,225" size="100,100">&lt;&lt;if $hudTab === &quot;life&quot;&gt;&gt;
 	&lt;div class=&quot;hud-stat&quot;&gt;Bank: &lt;strong&gt;&lt;&lt;= setup.money($finances.bank)&gt;&gt;&lt;/strong&gt; | Cash: &lt;strong&gt;&lt;&lt;= setup.money($finances.cashStash)&gt;&gt;&lt;/strong&gt;&lt;/div&gt;
 	&lt;div class=&quot;hud-stat&quot;&gt;GPA: &lt;strong&gt;$stats.gpa&lt;/strong&gt; / 4.0 &lt;span class=&quot;subtext&quot;&gt;($player.major)&lt;/span&gt;&lt;/div&gt;
 	&lt;&lt;meter &quot;Energy&quot; $stats.energy&gt;&gt;
@@ -2521,17 +2788,21 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 		&lt;&lt;if $finances.unreportedCash &gt; 2000&gt;&gt;• &lt;strong&gt;Unreported cash:&lt;/strong&gt; &lt;span class=&quot;warn&quot;&gt;&lt;&lt;= setup.money($finances.unreportedCash)&gt;&gt;&lt;/span&gt; &lt;span class=&quot;subtext&quot;&gt;(audit risk)&lt;/span&gt;&lt;br&gt;&lt;&lt;/if&gt;&gt;
 		• &lt;strong&gt;1099 YTD:&lt;/strong&gt; &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt;&lt;br&gt;
 		• &lt;strong&gt;FAFSA Aid:&lt;/strong&gt; &lt;&lt;if $finances.fafsaAidActive&gt;&gt;Active&lt;&lt;else&gt;&gt;&lt;span class=&quot;warn&quot;&gt;Lost&lt;/span&gt;&lt;&lt;/if&gt;&gt;
+		&lt;&lt;if $finances.rentArrears &gt; 0&gt;&gt;&lt;br&gt;• &lt;strong class=&quot;danger&quot;&gt;Back rent:&lt;/strong&gt; &lt;span class=&quot;danger&quot;&gt;&lt;&lt;= setup.money($finances.rentArrears)&gt;&gt;&lt;/span&gt;&lt;&lt;/if&gt;&gt;
 	&lt;/div&gt;
+	&lt;hr&gt;
+	&lt;strong&gt;Danger Clocks&lt;/strong&gt;
+	&lt;&lt;include &quot;ClockStrip&quot;&gt;&gt;
 	&lt;hr&gt;
 	&lt;div class=&quot;hud-list&quot;&gt;
 		&lt;strong&gt;Active Hustle:&lt;/strong&gt; &lt;&lt;= $player.activePath ? setup.pathData[$player.activePath].name : &quot;None&quot;&gt;&gt;&lt;br&gt;
 		&lt;&lt;if $paths.subscription.active&gt;&gt;• Subs: $paths.subscription.subs&lt;br&gt;&lt;&lt;/if&gt;&gt;
 		• Collaborators: $network.collaborators.length
 	&lt;/div&gt;
-&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="15" name="HUD_Widgets" tags="widget nobr" position="600,225" size="100,100">&lt;&lt;widget &quot;meter&quot;&gt;&gt;
+&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="16" name="HUD_Widgets" tags="widget nobr" position="725,225" size="100,100">&lt;&lt;widget &quot;meter&quot;&gt;&gt;
 	&lt;div class=&quot;meter-label&quot;&gt;_args[0] (_args[1]%)&lt;/div&gt;
 	&lt;div class=&quot;meter&quot;&gt;&lt;div @class=&quot;&#39;meter-fill &#39; + (_args[2] || &#39;&#39;)&quot; @style=&quot;&#39;width:&#39; + _args[1] + &#39;%&#39;&quot;&gt;&lt;/div&gt;&lt;/div&gt;
-&lt;&lt;/widget&gt;&gt;</tw-passagedata><tw-passagedata pid="16" name="DebugBar" tags="nobr" position="725,225" size="100,100">&lt;div class=&quot;debug-bar&quot;&gt;
+&lt;&lt;/widget&gt;&gt;</tw-passagedata><tw-passagedata pid="17" name="DebugBar" tags="nobr" position="850,225" size="100,100">&lt;div class=&quot;debug-bar&quot;&gt;
 	&lt;strong&gt;DEBUG&lt;/strong&gt;&lt;br&gt;
 	&lt;&lt;link &quot;+$1000 Bank&quot;&gt;&gt;&lt;&lt;set $finances.bank += 1000&gt;&gt;&lt;&lt;goto `passage()`&gt;&gt;&lt;&lt;/link&gt;&gt; ·
 	&lt;&lt;link &quot;+$1000 Cash&quot;&gt;&gt;&lt;&lt;set $finances.cashStash += 1000&gt;&gt;&lt;&lt;goto `passage()`&gt;&gt;&lt;&lt;/link&gt;&gt; ·
@@ -2541,16 +2812,16 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 	&lt;&lt;link &quot;Schema inspector&quot;&gt;&gt;&lt;&lt;goto &quot;SchemaInspector&quot;&gt;&gt;&lt;&lt;/link&gt;&gt;&lt;br&gt;
 	Force storylet: &lt;&lt;listbox &quot;_forceId&quot;&gt;&gt;&lt;&lt;optionsfrom setup.storyletCatalog.map(s =&gt; s.passage)&gt;&gt;&lt;&lt;/listbox&gt;&gt;
 	&lt;&lt;link &quot;Play now&quot;&gt;&gt;&lt;&lt;set $eventQueue.unshift(_forceId)&gt;&gt;&lt;&lt;goto &quot;EventRouter&quot;&gt;&gt;&lt;&lt;/link&gt;&gt;
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="17" name="Crisis_Outed" tags="" position="850,225" size="100,100">&lt;h2&gt;THE GLASS HOUSE (OPSEC BREACHED)&lt;/h2&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="18" name="Crisis_Outed" tags="" position="975,225" size="100,100">&lt;h2&gt;THE GLASS HOUSE (OPSEC BREACHED)&lt;/h2&gt;
 &lt;p&gt;Your phone won’t stop buzzing. Someone from campus connected the dots—a distinctive mark, a leaked clip, or a sloppy cash trail—and screenshots are circulating in group chats.&lt;/p&gt;
 &lt;&lt;if ($network.roommateKnows &amp;&amp; $network.roommateTrust &gt;= 70) || $network.mentorTrust &gt;= 50&gt;&gt;
 	&lt;p&gt;It hurts, and the whispers in the hallway sting—but you aren&#39;t alone. Your allies step in, you file formal harassment/DMCA complaints, and you refuse to be shamed out of your degree.&lt;/p&gt;
 &lt;&lt;else&gt;&gt;
 	&lt;p&gt;Without a strong support network or clean separation, the fallout threatens your standing in the $player.major program, forcing an abrupt end-of-year pivot.&lt;/p&gt;
 &lt;&lt;/if&gt;&gt;
-[[View Final Summary|Epilogue_Generator]]</tw-passagedata><tw-passagedata pid="18" name="Crisis_Burnout" tags="" position="975,225" size="100,100">&lt;h2&gt;SYSTEM OVERLOAD&lt;/h2&gt;
+[[View Final Summary|Epilogue_Generator]]</tw-passagedata><tw-passagedata pid="19" name="Crisis_Burnout" tags="" position="1100,225" size="100,100">&lt;h2&gt;SYSTEM OVERLOAD&lt;/h2&gt;
 &lt;p&gt;You pushed past exhaustion, skipped meals, ignored your own boundaries, and let the pressure of midterms and late-night hustles drain you empty. Your body forces a hard stop—requiring a medical leave to recover your health.&lt;/p&gt;
-[[View Final Summary|Epilogue_Generator]]</tw-passagedata><tw-passagedata pid="19" name="Epilogue_Generator" tags="" position="1100,225" size="100,100">&lt;&lt;set _netWorth = setup.getTotalMoney()&gt;&gt;
+[[View Final Summary|Epilogue_Generator]]</tw-passagedata><tw-passagedata pid="20" name="Epilogue_Generator" tags="" position="1225,225" size="100,100">&lt;&lt;set _netWorth = setup.getTotalMoney()&gt;&gt;
 &lt;h2&gt;Year Complete — Epilogue&lt;/h2&gt;
 &lt;&lt;if _netWorth &gt;= $player.goalAmount&gt;&gt;
 	&lt;p class=&quot;ok&quot;&gt;&lt;strong&gt;Financial Goal Achieved!&lt;/strong&gt; You finished the year with &lt;&lt;= setup.money(_netWorth)&gt;&gt; saved—clearing your target of &lt;&lt;= setup.money($player.goalAmount)&gt;&gt;.&lt;/p&gt;
@@ -2576,7 +2847,7 @@ YTD Reported Income: &lt;&lt;= setup.money($finances.taxableIncomeYTD)&gt;&gt; |
 &lt;&lt;else&gt;&gt;
 	&lt;p&gt;Months of staring at ring lights, chasing beauty edits, or stretching your limits left bruises on your confidence—reminding you that reclaiming your body for &lt;em&gt;yourself&lt;/em&gt; will take time.&lt;/p&gt;
 &lt;&lt;/if&gt;&gt;
-&lt;&lt;button &quot;Play Again&quot;&gt;&gt;&lt;&lt;run Engine.restart()&gt;&gt;&lt;&lt;/button&gt;&gt;</tw-passagedata><tw-passagedata pid="20" name="SchemaInspector" tags="" position="1225,225" size="100,100">&lt;&lt;nobr&gt;&gt;
+&lt;&lt;button &quot;Play Again&quot;&gt;&gt;&lt;&lt;run Engine.restart()&gt;&gt;&lt;&lt;/button&gt;&gt;</tw-passagedata><tw-passagedata pid="21" name="SchemaInspector" tags="" position="100,350" size="100,100">&lt;&lt;nobr&gt;&gt;
 &lt;h2&gt;Double Exposure — Schema Inspector&lt;/h2&gt;
 &lt;p&gt;&lt;em&gt;Debug view of the raw System 1 schema.&lt;/em&gt;&lt;/p&gt;
 
@@ -2595,7 +2866,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 
 &lt;details&gt;&lt;summary&gt;Raw state&lt;/summary&gt;&lt;pre&gt;&lt;&lt;= JSON.stringify({player:$player, stats:$stats, finances:$finances, calendar:$calendar, network:$network}, null, 2)&gt;&gt;&lt;/pre&gt;&lt;/details&gt;
 
-[[Back to Monday Planner|WeeklyPlanner]]</tw-passagedata><tw-passagedata pid="21" name="Event_RoommateRingLight" tags="" position="100,350" size="100,100">/* DRAFT — first pass, rewrite freely */
+[[Back to Monday Planner|WeeklyPlanner]]</tw-passagedata><tw-passagedata pid="22" name="Event_RoommateRingLight" tags="" position="225,350" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;The Ring Light&lt;/h3&gt;
 &lt;p&gt;You get home early and your roommate is standing in your doorway, holding the folded tripod like it&#39;s evidence. &lt;em&gt;&quot;Okay, so either you&#39;re a beauty influencer now, or…?&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2615,7 +2886,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;set $network.roommateTrust = Math.max(0, $network.roommateTrust - 5)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Covered the ring light with a makeup-tutorial story (-5 Roommate Trust).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Keep the secret, -5 Roommate Trust]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="22" name="Event_EditingMirrorFatigue" tags="" position="225,350" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="23" name="Event_EditingMirrorFatigue" tags="" position="350,350" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;Mirror Fatigue&lt;/h3&gt;
 &lt;p&gt;It&#39;s 1 AM and you&#39;ve spent forty minutes on one photo—smoothing, slimming, nudging a shadow. You zoom out and don&#39;t recognize the girl in the frame. You glance at the dark laptop screen and aren&#39;t sure you recognize that one either.&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2628,7 +2899,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;if $paths.subscription.active&gt;&gt;&lt;&lt;set $paths.subscription.subs += 4&gt;&gt;&lt;&lt;/if&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Kept editing until 3 AM (-6 Self-Perception).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[-6 Self-Perception, a few more subs]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="23" name="Event_GenericCampusCoffee" tags="" position="350,350" size="100,100">/* DRAFT — fallback scene */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="24" name="Event_GenericCampusCoffee" tags="" position="475,350" size="100,100">/* DRAFT — fallback scene */
 &lt;h3&gt;Coffee Math&lt;/h3&gt;
 &lt;p&gt;The campus café line wraps around the pillar. A friend from orientation waves you over: &lt;em&gt;&quot;Come with us to brunch Saturday? It&#39;s like forty bucks a person, but it&#39;s Sloane&#39;s birthday.&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2641,7 +2912,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -3)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Skipped brunch to save money (-3 Mental Health).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Save money, -3 Mental Health]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="24" name="Event_GenericQuietStudy" tags="" position="475,350" size="100,100">/* DRAFT — fallback scene */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="25" name="Event_GenericQuietStudy" tags="" position="600,350" size="100,100">/* DRAFT — fallback scene */
 &lt;h3&gt;A Quiet Night&lt;/h3&gt;
 &lt;p&gt;No bookings, no DMs, no deadlines tonight. The library&#39;s fourth floor is nearly empty, the radiator ticking. For a few hours you&#39;re just a student again.&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2654,7 +2925,30 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, 5)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Called home and slept in (+10 Energy, +5 Mental Health).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+10 Energy, +5 Mental Health]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="25" name="Event_RunScheduledCollab" tags="" position="600,350" size="100,100">&lt;&lt;set _collab = setup.getCollaborator($network.pendingCollabId)&gt;&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="26" name="Event_RumorConfrontation" tags="" position="725,350" size="100,100">&lt;h3&gt;The Group Chat&lt;/h3&gt;
+&lt;p&gt;Your roommate is sitting on the kitchen counter when you get home, phone face-down on her knee, which is how you know.&lt;/p&gt;
+&lt;p&gt;&lt;em&gt;&quot;So. Somebody in Priya&#39;s lab sent a screenshot to the floor chat. It&#39;s blurry. It&#39;s probably not you.&quot;&lt;/em&gt; A pause that lasts about a year. &lt;em&gt;&quot;Is it you?&quot;&lt;/em&gt;&lt;/p&gt;
+&lt;p&gt;The rumor mill has been turning for weeks: the nails, the hoodie-and-sunglasses walks to the parking lot, the nights you came home at 4 a.m. smelling like someone else&#39;s cologne. Tonight, it caught up.&lt;/p&gt;
+&lt;ul class=&quot;choices&quot;&gt;
+	&lt;li&gt;&lt;&lt;link &quot;Tell her the truth and ask for her help&quot; &quot;EventRouter&quot;&gt;&gt;&lt;&lt;run setup.resolveRumor(&quot;confide&quot;)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Rumor clock → 1, she knows, −8 Mental Health]&lt;/span&gt;&lt;/li&gt;
+	&lt;li&gt;&lt;&lt;link &quot;Laugh it off. \&quot;Me? On camera? Have you met me?\&quot;&quot; &quot;EventRouter&quot;&gt;&gt;&lt;&lt;run setup.resolveRumor(&quot;deny&quot;)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Rumor clock → 3, −14 Mental Health, 40% chance of −20 OpSec]&lt;/span&gt;&lt;/li&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="27" name="Event_EvictionNotice" tags="" position="850,350" size="100,100">&lt;&lt;set _bill = $finances.rentArrears + setup.EVICTION_FEE&gt;&gt;
+&lt;h3&gt;Pay or Quit&lt;/h3&gt;
+&lt;p&gt;It&#39;s taped to your door at eye level, bright orange, so the whole hallway can read it: &lt;strong&gt;NOTICE TO PAY RENT OR QUIT.&lt;/strong&gt; Three missed months. Your landlord&#39;s patience, which was never deep, has run out.&lt;/p&gt;
+&lt;p&gt;Back rent plus legal fees: &lt;strong&gt;&lt;&lt;= setup.money(_bill)&gt;&gt;&lt;/strong&gt;. You have &lt;&lt;= setup.money(setup.getTotalMoney())&gt;&gt; across bank and cash.&lt;/p&gt;
+&lt;ul class=&quot;choices&quot;&gt;
+	&lt;&lt;if setup.getTotalMoney() &gt;= _bill&gt;&gt;
+	&lt;li&gt;&lt;&lt;link &quot;Pay everything you owe today&quot; &quot;EventRouter&quot;&gt;&gt;&lt;&lt;run setup.resolveEviction(&quot;pay&quot;)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[−&lt;&lt;= setup.money(_bill)&gt;&gt;, Landlord clock → 1]&lt;/span&gt;&lt;/li&gt;
+	&lt;&lt;else&gt;&gt;
+	&lt;li class=&quot;disabled&quot;&gt;Pay everything you owe today &lt;span class=&quot;hint&quot;&gt;[You don&#39;t have &lt;&lt;= setup.money(_bill)&gt;&gt;]&lt;/span&gt;&lt;/li&gt;
+	&lt;&lt;/if&gt;&gt;
+	&lt;li&gt;&lt;&lt;link &quot;Stuff your life into trash bags and take the sublet on Craigslist&quot; &quot;EventRouter&quot;&gt;&gt;&lt;&lt;run setup.resolveEviction(&quot;leave&quot;)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Lose $500 deposit, +$100/mo rent, −18 Mental Health, −8 OpSec, −0.1 GPA]&lt;/span&gt;&lt;/li&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="28" name="Event_IRSLien" tags="" position="975,350" size="100,100">&lt;h3&gt;Notice of Federal Tax Lien&lt;/h3&gt;
+&lt;p&gt;The envelope is thick and the return address is in Kansas City, and it went to your parents&#39; house first. Your dad forwarded it with no message, which is worse than any message.&lt;/p&gt;
+&lt;p&gt;The IRS has filed a public lien. It shows up when the financial aid office runs its annual verification. By Friday, your FAFSA status reads &lt;em&gt;Under Review&lt;/em&gt;, and by Monday it reads &lt;em&gt;Revoked&lt;/em&gt;.&lt;/p&gt;
+&lt;ul class=&quot;choices&quot;&gt;
+	&lt;li&gt;&lt;&lt;link &quot;Sign for the envelope&quot; &quot;EventRouter&quot;&gt;&gt;&lt;&lt;run setup.resolveIRSLien()&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[FAFSA revoked, −15 Mental Health, −10 OpSec]&lt;/span&gt;&lt;/li&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="29" name="Event_RunScheduledCollab" tags="" position="1100,350" size="100,100">&lt;&lt;set _collab = setup.getCollaborator($network.pendingCollabId)&gt;&gt;
 &lt;&lt;set $network.pendingCollabId = null&gt;&gt;
 &lt;h3&gt;Collab Session with _collab.name&lt;/h3&gt;
 &lt;p&gt;You meet _collab.name at the downtown loft. You’ve spent the morning prepping—hair, nails, and lighting checks—ready to knock out a high-yield set.&lt;/p&gt;
@@ -2692,7 +2986,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 	&lt;&lt;run $history.weeklyLog.push(&quot;Great collab with &quot; + _collab.name + &quot; (+&quot; + setup.money(_payout) + &quot;).&quot;)&gt;&gt;
 	&lt;p class=&quot;ok&quot;&gt;Earned +&lt;&lt;= setup.money(_payout)&gt;&gt; to Bank, gained new promo traffic, and built trust with _collab.name!&lt;/p&gt;
 	[[Continue|EventRouter]]
-&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="26" name="Event_iCloudSyncScare" tags="" position="725,350" size="100,100">&lt;h3&gt;The Cloud Sync Heart Attack&lt;/h3&gt;
+&lt;&lt;/if&gt;&gt;</tw-passagedata><tw-passagedata pid="30" name="Event_iCloudSyncScare" tags="" position="1225,350" size="100,100">&lt;h3&gt;The Cloud Sync Heart Attack&lt;/h3&gt;
 &lt;p&gt;You’re sitting in your Tuesday afternoon seminar when your laptop chimes with a notification in the top-right corner. You freeze.&lt;/p&gt;
 &lt;p&gt;Because you’ve been shooting content on your personal phone without a dedicated burner device, your photos automatically backed up to the family-shared cloud storage. Your mom texted you an hour ago: &lt;em&gt;&quot;Hey, is our iCloud storage almost full? Also why does the shared album say &#39;Uploading 42 items&#39;?&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;&lt;if $stats.opsec &gt;= 70&gt;&gt;
@@ -2716,7 +3010,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -12)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Cloud sync scare: turned off sync and hoped for the best (-18 OpSec).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Save cash, -18 OpSec, risk repeats until you buy a burner]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="27" name="Event_SurgeryCampusRumors" tags="" position="850,350" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="31" name="Event_SurgeryCampusRumors" tags="" position="100,475" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;&quot;Did You Get Work Done?&quot;&lt;/h3&gt;
 &lt;p&gt;Your first day back in the lecture hall, you wear the baggiest hoodie you own. It doesn&#39;t matter. Halfway through attendance, the girl from your study group leans over: &lt;em&gt;&quot;You look different. Like, good different. Did you go somewhere over break?&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;p&gt;Two rows back, someone is very obviously not looking at you.&lt;/p&gt;
@@ -2730,7 +3024,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -6)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Deflected the surgery questions—the lie sat heavy all week (-6 Mental Health).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[-Mental Health, no OpSec change]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="28" name="Event_OpSecCloseCall" tags="" position="975,350" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="32" name="Event_OpSecCloseCall" tags="" position="225,475" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;Close Call&lt;/h3&gt;
 &lt;p&gt;A message request from an account with no profile picture: a cropped screenshot of a photo you definitely posted under &lt;em&gt;$player.persona&lt;/em&gt;, and one line underneath.&lt;/p&gt;
 &lt;p&gt;&lt;em&gt;&quot;pretty sure i sit behind you in stats lol&quot;&lt;/em&gt;&lt;/p&gt;
@@ -2746,7 +3040,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -10)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Close call: blocked the account and kept going (-10 Mental Health).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Keep income, -10 Mental Health, risk stays]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="29" name="Event_FrameCanonSlim" tags="" position="1100,350" size="100,100">&lt;h3&gt;The Tape Measure Critique&lt;/h3&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="33" name="Event_FrameCanonSlim" tags="" position="350,475" size="100,100">&lt;h3&gt;The Tape Measure Critique&lt;/h3&gt;
 &lt;p&gt;After wrapping a casting shoot, the booking coordinator pulls out a measuring tape and taps her pen against your comp card. &lt;em&gt;&quot;Look, at &lt;&lt;= setup.fmtHeight($body.frame.heightIn)&gt;&gt; you have killer height and proportions,&quot;&lt;/em&gt; she says, glancing at the &lt;&lt;= setup.fmtInches($body.frame.waist)&gt;&gt; waist on the card. &lt;em&gt;&quot;The camera loves you—but for our summer swimwear roster, the client wants sub-28 inches. Tighten up before next month.&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
 	&lt;li&gt;&lt;&lt;link &quot;Push back: \&quot;I&#39;m athletic and healthy—book me for commercial and fitness as-is.\&quot;&quot; &quot;EventRouter&quot;&gt;&gt;
@@ -2761,7 +3055,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;set $body.diet = &quot;restricting&quot;&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Took the agency&#39;s critique to heart and switched to crash-cutting (-12 Self-Perception).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[-12 Self-Perception, switches Diet to Restricting]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="30" name="Event_FramePetiteImplants" tags="" position="1225,350" size="100,100">&lt;h3&gt;The VIP Whisper&lt;/h3&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="34" name="Event_FramePetiteImplants" tags="" position="475,475" size="100,100">&lt;h3&gt;The VIP Whisper&lt;/h3&gt;
 &lt;p&gt;Between sets, one of the regulars—and later the booking manager—drops the same subtle &quot;advice&quot; while looking at your petite frame: &lt;em&gt;&quot;You&#39;re cute and you hustle hard, babe. Just imagine what you&#39;d clear in high-tier bookings if you bumped up a couple cup sizes. Half the girls here financed theirs.&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
 	&lt;li&gt;&lt;&lt;link &quot;Shut it down: \&quot;My body isn&#39;t a build-a-bear. Plenty of clients prefer natural.\&quot;&quot; &quot;EventRouter&quot;&gt;&gt;
@@ -2774,7 +3068,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -6)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;The implant comments got in your head (-12 Self-Perception).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[-12 Self-Perception, mental pressure toward surgery]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="31" name="Event_SugarFirstMatch" tags="" position="100,475" size="100,100">/* DRAFT — landing an arrangement */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="35" name="Event_SugarFirstMatch" tags="" position="600,475" size="100,100">/* DRAFT — landing an arrangement */
 &lt;h3&gt;The Third Coffee&lt;/h3&gt;
 &lt;p&gt;After weeks of apps, ghostings and one man who spent forty minutes explaining crypto, this one is different. He&#39;s punctual, polite, and slides a folded note across the table: a weekly figure, a list of expectations, and a line that says &lt;em&gt;&quot;Your schedule comes first.&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2796,7 +3090,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;boundaryIntegrity&quot;, 3)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Walked away from a sugar offer that felt off (+3 Boundary Integrity).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Keep searching]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="32" name="Event_MidtermVsMoney" tags="" position="225,475" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="36" name="Event_MidtermVsMoney" tags="" position="725,475" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;Midterm vs. Money&lt;/h3&gt;
 &lt;p&gt;Thursday, 9:40 PM. Your econ midterm is at 8 AM. Your phone lights up: a last-minute booking, double your usual rate, tonight only.&lt;/p&gt;
 &lt;p&gt;You&#39;ve studied $currentPlan.study blocks this week. It isn&#39;t enough, and you both know it.&lt;/p&gt;
@@ -2813,7 +3107,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -5)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Turned down easy money to cram for midterms (+0.08 GPA).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+0.08 GPA, -5 Mental Health]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="33" name="Event_DancingSlowTuesday" tags="" position="350,475" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="37" name="Event_DancingSlowTuesday" tags="" position="850,475" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;Slow Tuesday&lt;/h3&gt;
 &lt;p&gt;Eleven dancers, four customers, and a DJ playing the same playlist for the third time. The house mom taps her clipboard: tip-out is due whether you make money or not.&lt;/p&gt;
 &lt;p&gt;A regular at the rail waves you over. He&#39;s harmless, mostly. He wants to &quot;just talk&quot; for an hour—at half your rate.&lt;/p&gt;
@@ -2828,7 +3122,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;set $paths.dancing.rep = Math.min(100, $paths.dancing.rep + 2)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Held your rate on a dead night and drilled on stage (+4 Stamina, +2 Rep).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+Stamina, +Rep, no cash]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="34" name="Event_EscortRedFlag" tags="" position="475,475" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="38" name="Event_EscortRedFlag" tags="" position="975,475" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;Red Flag&lt;/h3&gt;
 &lt;p&gt;The new client checked out on paper: real name, a reference from a provider you trust, deposit paid. But in the hotel lobby he wants to change the plan—a different room, a friend &quot;who might stop by.&quot;&lt;/p&gt;
 &lt;&lt;if $body.gear.burnerPhone&gt;&gt;&lt;p class=&quot;subtext&quot;&gt;Your burner already sent your safety buddy the room number and check-in time.&lt;/p&gt;&lt;&lt;/if&gt;&gt;
@@ -2848,7 +3142,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 			&lt;&lt;run $history.weeklyLog.push(&quot;The red-flag booking went badly. You got out, shaken (-20 Mental Health).&quot;)&gt;&gt;
 		&lt;&lt;/if&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Risky: maybe +$300, maybe worse]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="35" name="Event_SugarTripConflict" tags="" position="600,475" size="100,100">/* DRAFT — first pass, rewrite freely */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="39" name="Event_SugarTripConflict" tags="" position="1100,475" size="100,100">/* DRAFT — first pass, rewrite freely */
 &lt;h3&gt;Weekend in Miami&lt;/h3&gt;
 &lt;p&gt;Your benefactor texts a screenshot of two first-class tickets. Friday to Monday. You have a group-project presentation Monday at 10.&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2863,7 +3157,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;set $paths.sugar.allowance = Math.max(0, $paths.sugar.allowance - 50)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Turned down the Miami trip—the allowance cooled off (-$50/wk).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Protect school, -$50/wk allowance]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="36" name="Event_ClassmateMoment" tags="" position="725,475" size="100,100">/* DRAFT — touch fatigue bleeding into personal life */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="40" name="Event_ClassmateMoment" tags="" position="1225,475" size="100,100">/* DRAFT — touch fatigue bleeding into personal life */
 &lt;h3&gt;After Class&lt;/h3&gt;
 &lt;p&gt;Jordan from your stats section walks you to the bus stop again. It&#39;s the third time this week, and you both know it isn&#39;t about the bus. At the corner, they lean in for a kiss.&lt;/p&gt;
 &lt;p&gt;And you flinch. Not a big one. Just a half-second where your body clocks in for work before your brain catches up.&lt;/p&gt;
@@ -2878,7 +3172,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, -4)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Pulled away from Jordan. Work is leaking into everything (-4 Mental Health).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Keep your life compartmentalized]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="37" name="Event_NightForYourself" tags="" position="850,475" size="100,100">/* DRAFT — non-performative intimacy; fade-level at every heat setting */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="41" name="Event_NightForYourself" tags="" position="100,600" size="100,100">/* DRAFT — non-performative intimacy; fade-level at every heat setting */
 &lt;h3&gt;A Night That&#39;s Just Yours&lt;/h3&gt;
 &lt;p&gt;No camera. No clock. No one to perform for. You light the candle you bought for a shoot and never used, put on the playlist you&#39;d never let a client hear, and spend the evening remembering what your body feels like when nobody&#39;s buying anything.&lt;/p&gt;
 &lt;p&gt;It&#39;s the best night of sleep you&#39;ve had in weeks.&lt;/p&gt;
@@ -2887,7 +3181,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 	&lt;&lt;run setup.updateStat(&quot;selfPerception&quot;, 6)&gt;&gt;
 	&lt;&lt;run setup.updateStat(&quot;mentalHealth&quot;, 5)&gt;&gt;
 	&lt;&lt;run $history.weeklyLog.push(&quot;A quiet night just for yourself (-15 Touch Fatigue, +6 Self-Perception).&quot;)&gt;&gt;
-&lt;&lt;/link&gt;&gt;</tw-passagedata><tw-passagedata pid="38" name="Event_PoachedByClubManager" tags="" position="975,475" size="100,100">&lt;h3&gt;The VIP Hallway Offer&lt;/h3&gt;
+&lt;&lt;/link&gt;&gt;</tw-passagedata><tw-passagedata pid="42" name="Event_PoachedByClubManager" tags="" position="225,600" size="100,100">&lt;h3&gt;The VIP Hallway Offer&lt;/h3&gt;
 &lt;p&gt;It’s 2:15 AM after a grueling bottle-service shift. Your feet ache, you made decent tips—and you’re still short on next week&#39;s rent. As you’re wiping down a tray by the service bar, the club’s sister-lounge manager leans against the doorway, sizing up your heels and polished look.&lt;/p&gt;
 &lt;p&gt;&lt;em&gt;&quot;You carry yourself way better than half the girls on my floor,&quot;&lt;/em&gt; he says, sliding a card across the counter. &lt;em&gt;&quot;Why hustle $12 drinks all night when you could clear three times that on our VIP stage? Skip the cattle-call audition—come in Thursday night and I’ll waive your first house fee.&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2907,7 +3201,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 		&lt;&lt;run setup.updateStat(&quot;boundaryIntegrity&quot;, 10)&gt;&gt;
 		&lt;&lt;run $history.weeklyLog.push(&quot;Turned down the VIP stage (+10 Boundary Integrity).&quot;)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+10 Boundary Integrity]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="39" name="Event_PoachedGlamourScout" tags="" position="1100,475" size="100,100">/* DRAFT */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="43" name="Event_PoachedGlamourScout" tags="" position="350,600" size="100,100">/* DRAFT */
 &lt;h3&gt;&quot;Have You Ever Shot Boudoir?&quot;&lt;/h3&gt;
 &lt;p&gt;The photographer packing up after the session lingers. &lt;em&gt;&quot;You hold a pose like a pro and you take direction better than half my paid models. I shoot boudoir for a studio downtown—tasteful, well paid, your limits in writing. Want to test?&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2918,7 +3212,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 	&lt;li&gt;&lt;&lt;link &quot;Not yet—maybe after midterms&quot; &quot;EventRouter&quot;&gt;&gt;
 		&lt;&lt;run setup.updateStat(&quot;boundaryIntegrity&quot;, 4)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+4 Boundary Integrity; you can still find a contact later]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="40" name="Event_PoachedByStudioAgency" tags="" position="1225,475" size="100,100">/* DRAFT */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="44" name="Event_PoachedByStudioAgency" tags="" position="475,600" size="100,100">/* DRAFT */
 &lt;h3&gt;The Agency DM&lt;/h3&gt;
 &lt;p&gt;A verified agency account slides into your creator inbox: &lt;em&gt;&quot;Love your page. Our studio is booking new talent—private cam rooms, security on site, payouts weekly. Your numbers say you&#39;re ready. Call?&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;&lt;if !$body.gear.burnerPhone&gt;&gt;&lt;p class=&quot;warn&quot;&gt;The message landed on your personal phone. You make a note to fix that.&lt;/p&gt;&lt;&lt;/if&gt;&gt;
@@ -2930,7 +3224,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 	&lt;li&gt;&lt;&lt;link &quot;Stay independent&quot; &quot;EventRouter&quot;&gt;&gt;
 		&lt;&lt;run setup.updateStat(&quot;selfPerception&quot;, 3)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+3 Self-Perception]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="41" name="Event_PoachedBySugarVIP" tags="" position="100,600" size="100,100">/* DRAFT */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="45" name="Event_PoachedBySugarVIP" tags="" position="600,600" size="100,100">/* DRAFT */
 &lt;h3&gt;The Card on the Tray&lt;/h3&gt;
 &lt;p&gt;At the end of the night, the quiet man from table nine leaves a 40% tip and a card with only a phone number on it. On the back: &lt;em&gt;&quot;I&#39;d like to take you to dinner. No expectations you don&#39;t set. I&#39;m generous with people I enjoy.&quot;&lt;/em&gt;&lt;/p&gt;
 &lt;ul class=&quot;choices&quot;&gt;
@@ -2944,7 +3238,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 	&lt;li&gt;&lt;&lt;link &quot;Keep the tip. Toss the card.&quot; &quot;EventRouter&quot;&gt;&gt;
 		&lt;&lt;run setup.updateStat(&quot;boundaryIntegrity&quot;, 5)&gt;&gt;
 	&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+5 Boundary Integrity]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="42" name="Session_Start" tags="nobr" position="225,600" size="100,100">/* BEAT 1 — Setup, safety &amp; boundary check */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="46" name="Session_Start" tags="nobr" position="725,600" size="100,100">/* BEAT 1 — Setup, safety &amp; boundary check */
 &lt;&lt;if !$scene&gt;&gt;&lt;&lt;run setup.startSession()&gt;&gt;&lt;&lt;/if&gt;&gt;
 &lt;&lt;set _prof = setup.SESSION_PROFILES[$scene.path]&gt;&gt;
 &lt;h3&gt;_prof.title — Setup&lt;/h3&gt;
@@ -2961,7 +3255,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 &lt;ul class=&quot;choices&quot;&gt;
 	&lt;li&gt;&lt;&lt;link &quot;Warm up slowly and settle in&quot; &quot;Session_Perform&quot;&gt;&gt;&lt;&lt;run setup.setPacing(true)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[−5 Energy, +Readiness, +Quality]&lt;/span&gt;&lt;/li&gt;
 	&lt;li&gt;&lt;&lt;link &quot;Jump straight in—you have a 4 PM seminar&quot; &quot;Session_Perform&quot;&gt;&gt;&lt;&lt;run setup.setPacing(false)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[Saves time; higher risk of physical trouble]&lt;/span&gt;&lt;/li&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="43" name="Session_Perform" tags="nobr" position="350,600" size="100,100">/* BEAT 2 — Performance style */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="47" name="Session_Perform" tags="nobr" position="850,600" size="100,100">/* BEAT 2 — Performance style */
 &lt;&lt;set _prof = setup.SESSION_PROFILES[$scene.path]&gt;&gt;
 &lt;h3&gt;_prof.title — Performance&lt;/h3&gt;
 &lt;&lt;bodyCallbacks&gt;&gt;
@@ -2970,7 +3264,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 &lt;&lt;for _key, _st range setup.PERFORM_STYLES&gt;&gt;&lt;&lt;capture _key _st&gt;&gt;
 	&lt;li&gt;&lt;&lt;link _st.label &quot;Session_Curveball&quot;&gt;&gt;&lt;&lt;run setup.setStyle(_key)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[_st.hint]&lt;/span&gt;&lt;/li&gt;
 &lt;&lt;/capture&gt;&gt;&lt;&lt;/for&gt;&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="44" name="Session_Curveball" tags="nobr" position="475,600" size="100,100">/* BEAT 2 prose + BEAT 3 curveball */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="48" name="Session_Curveball" tags="nobr" position="975,600" size="100,100">/* BEAT 2 prose + BEAT 3 curveball */
 &lt;&lt;set _prof = setup.SESSION_PROFILES[$scene.path]&gt;&gt;
 &lt;h3&gt;_prof.title&lt;/h3&gt;
 &lt;p&gt;&lt;&lt;= setup.sceneProse(&quot;perform.&quot; + $scene.mode + &quot;.&quot; + $scene.style)&gt;&gt;&lt;/p&gt;
@@ -2980,7 +3274,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 &lt;&lt;for _opt range setup.curveballOptions()&gt;&gt;&lt;&lt;capture _opt&gt;&gt;
 	&lt;li&gt;&lt;&lt;link _opt.label &quot;Session_Aftermath&quot;&gt;&gt;&lt;&lt;run setup.chooseCurveball(_opt.i)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[_opt.hint]&lt;/span&gt;&lt;/li&gt;
 &lt;&lt;/capture&gt;&gt;&lt;&lt;/for&gt;&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="45" name="Session_Aftermath" tags="nobr" position="600,600" size="100,100">/* BEAT 3 — Wrap &amp; decompression */
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="49" name="Session_Aftermath" tags="nobr" position="1100,600" size="100,100">/* BEAT 3 — Wrap &amp; decompression */
 &lt;&lt;set _prof = setup.SESSION_PROFILES[$scene.path]&gt;&gt;
 &lt;&lt;set _pay = setup.settleSession()&gt;&gt;
 &lt;h3&gt;_prof.title — Wrap&lt;/h3&gt;
@@ -2994,7 +3288,7 @@ OpSec: $stats.opsec / &lt;&lt;= setup.getOpSecCap()&gt;&gt; cap · GPA: $stats.g
 	&lt;&lt;else&gt;&gt;
 		&lt;li&gt;&lt;&lt;link &quot;Skip it—straight to the library to make your deadline&quot; &quot;EventRouter&quot;&gt;&gt;&lt;&lt;run setup.decompress(false)&gt;&gt;&lt;&lt;/link&gt;&gt; &lt;span class=&quot;hint&quot;&gt;[+0.02 GPA, −5 Mental Health, +Touch Fatigue]&lt;/span&gt;&lt;/li&gt;
 	&lt;&lt;/if&gt;&gt;
-&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="46" name="Session_Widgets" tags="widget nobr" position="725,600" size="100,100">&lt;&lt;widget &quot;bodyCallbacks&quot;&gt;&gt;
+&lt;/ul&gt;</tw-passagedata><tw-passagedata pid="50" name="Session_Widgets" tags="widget nobr" position="1225,600" size="100,100">&lt;&lt;widget &quot;bodyCallbacks&quot;&gt;&gt;
 	&lt;p class=&quot;body-callbacks&quot;&gt;
 	&lt;&lt;if $body.hair.status === &quot;smooth&quot;&gt;&gt;
 		Smooth skin catches the warm light cleanly, making framing effortless.

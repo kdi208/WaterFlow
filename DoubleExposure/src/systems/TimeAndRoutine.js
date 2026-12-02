@@ -3,7 +3,9 @@
    ===================================================================== */
 
 setup.BASE_BLOCKS = 21;
-setup.REST = { energyPerBlock: 3, energyCap: 18, mentalPerBlock: 3, mentalCap: 15 }; /* diminishing returns */
+setup.WEEK1_FEES = 150; /* leaves ~$210: scary, but a $180 ring light is still reachable */
+setup.STRESS = { normal: 7, exams: 14, breakWeek: 2, workWear: 2 }; /* weekly MH loss; workWear is per work block */
+setup.REST = { energyPerBlock: 3, energyCap: 18, mentalPerBlock: 4, mentalCap: 16 }; /* diminishing returns */
 setup.ALLNIGHTER_BLOCKS = 3;
 
 setup.PLAN_CATEGORIES = [
@@ -32,9 +34,11 @@ setup.newPlan = function () {
 	const v = State.variables;
 	const req = setup.studyRequirement();
 	const recovering = v.body.mods.recoveryWeeks > 0;
+	const spiral = setup.rollSpirals();
 	const p = {
 		week: v.calendar.week,
-		maxBlocks: setup.BASE_BLOCKS,
+		spiral: spiral,               /* blocks Maya loses to burnout this week */
+		maxBlocks: setup.BASE_BLOCKS - spiral.length,
 		allNighters: false,
 		buildBacklog: false,
 		study: req,
@@ -67,7 +71,7 @@ setup.planAdjust = function (p, key, delta) {
 };
 setup.planSetAllNighters = function (p, on) {
 	p.allNighters = on;
-	p.maxBlocks = setup.BASE_BLOCKS + (on ? setup.ALLNIGHTER_BLOCKS : 0);
+	p.maxBlocks = setup.BASE_BLOCKS + (on ? setup.ALLNIGHTER_BLOCKS : 0) - (p.spiral || []).length;
 	let over = setup.planUsed(p) - p.maxBlocks;
 	for (const key of setup.PLAN_TRIM_ORDER) {
 		if (over <= 0) { break; }
@@ -95,10 +99,13 @@ setup.resolveWeek = function (plan) {
 	const log = [];
 	v.history.weeklyLog = [];
 
-	/* 0. WEEK 1: SYLLABUS & LAB FEES */
+	/* 0a. BURNOUT SPIRALS rolled on Monday */
+	setup.applySpirals(plan, log);
+
+	/* 0b. WEEK 1: SYLLABUS & LAB FEES */
 	if (v.calendar.week === 1) {
-		setup.charge(220);
-		log.push("Syllabus week: textbooks, course software codes and a lab kit (-$220).");
+		setup.charge(setup.WEEK1_FEES);
+		log.push("Syllabus week: textbooks, course software codes and a lab kit (-" + setup.money(setup.WEEK1_FEES) + ").");
 	}
 
 	/* 1. SLEEP & DIET EFFECTS */
@@ -129,8 +136,8 @@ setup.resolveWeek = function (plan) {
 
 	/* 2. BASELINE COLLEGE STRESS (higher during midterms/finals) + work wear */
 	const exams = v.calendar.seasonTag === "midterms" || v.calendar.seasonTag === "finals";
-	setup.updateStat("mentalHealth", exams ? -14 : -7);
-	setup.updateStat("mentalHealth", -(plan.work * 2));
+	setup.updateStat("mentalHealth", -(exams ? setup.STRESS.exams : setup.isBreakWeek() ? setup.STRESS.breakWeek : setup.STRESS.normal));
+	setup.updateStat("mentalHealth", -(plan.work * setup.STRESS.workWear));
 
 	/* 3. REALISTIC GPA CURVE (4.0 requires heavy studying + energy) */
 	if (!setup.isBreakWeek()) {
@@ -203,28 +210,12 @@ setup.resolveWeek = function (plan) {
 
 	v.history.weeklyLog = log;
 
+	/* Ending the work week empty counts toward Breaking Point,
+	   even if a weekend scene props you back up */
+	if (v.stats.mentalHealth <= 0) { v.history.hitZero = true; }
+
 	/* 11. BUILD THE FLASHPOINT EVENT QUEUE (System 5) */
 	v.eventQueue = setup.selectWeeklyEvents(plan);
-};
-
-/* --- MONTHLY RENT (every 4th week, from SundaySummary) --- */
-/* Bank pays first; if short, cash is deposited to cover it (OpSec risk). */
-setup.payRent = function () {
-	const f = State.variables.finances;
-	const due = f.rentMonthly;
-	if (f.bank >= due) {
-		f.bank -= due;
-		return { status: "bank", due: due };
-	}
-	if (setup.getTotalMoney() >= due) {
-		const needed = due - Math.max(0, f.bank);
-		f.bank = Math.max(0, f.bank) - (due - needed);
-		f.cashStash -= needed;
-		setup.updateStat("opsec", -5);
-		return { status: "cash", due: due, fromCash: needed };
-	}
-	setup.updateStat("mentalHealth", -25);
-	return { status: "short", due: due };
 };
 
 setup.advanceWeek = function () {

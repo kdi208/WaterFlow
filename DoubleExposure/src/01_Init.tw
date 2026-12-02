@@ -48,6 +48,7 @@
 	rentMonthly: 850,
 	lifestyleBaseline: 300,/* Extra monthly spending (grows with Lifestyle Creep) */
 	taxableIncomeYTD: 0,   /* 1099 income tracked for Taxes & FAFSA */
+	rentArrears: 0,        /* Unpaid rent carried into the next month */
 	taxesOwed: 0,          /* This quarter's estimated tax */
 	overdueTaxes: 0,       /* Unpaid from closed quarters: penalties, levies, 50% garnishment */
 	unreportedCash: 0,     /* Cash income never deposited cleanly — triggers lifestyle audits */
@@ -136,8 +137,15 @@
 /* --- 8. EVENT TRACKING & LOGS --- */
 <<set $history = {
 	seenEvents: [],        /* IDs of one-off Storylets so they don't repeat */
-	weeklyLog: []          /* Summary bullet points shown every Sunday night */
+	weeklyLog: [],         /* Summary bullet points shown every Sunday night */
+	opsecMark: 95,         /* OpSec at the start of the week (rumor clock) */
+	endedWeek: 0,
+	hitZero: false,        /* Mental Health touched 0 this week (Breaking Point clock) */          /* Guards setup.endOfWeek() against double runs */
+	endReport: null
 }>>
+
+/* --- DANGER CLOCKS (see ClocksAndSpirals.js) --- */
+<<set $clocks = { breaking: 0, rumor: 0, irs: 0, landlord: 0 }>>
 
 /* --- 9. PERSONAL LIFE (kept separate from work) --- */
 <<set $personal = {

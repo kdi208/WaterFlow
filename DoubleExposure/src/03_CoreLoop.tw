@@ -12,6 +12,11 @@
 <<if $body.mods.recoveryWeeks > 0>>
 	<div class="alert-box"><strong>Medical Recovery Active ($body.mods.recoveryWeeks weeks left):</strong> No Gym or physical Work shifts this week. Rely on your Content Backlog ($finances.backlogCount sets saved).</div>
 <</if>>
+<<if $draftPlan.spiral.length>>
+	<div class="alert-box spiral-box"><strong>You're fraying. Maya overrode your plan:</strong>
+	<ul><<for _sid range $draftPlan.spiral>><li><<= setup.spiralText(_sid)>></li><</for>></ul>
+	<span class="subtext">−<<= $draftPlan.spiral.length>> time block<<if $draftPlan.spiral.length > 1>>s<</if>> this week. Get Mental Health above 25 and Touch Fatigue under 75 to take the wheel back.</span></div>
+<</if>>
 <div id="planner-ui"><<include "PlannerWidget">></div>
 
 :: PlannerWidget [nobr]
@@ -83,9 +88,10 @@
 	<<for _entry range $history.weeklyLog>><li>_entry</li><</for>>
 </ul>
 
-/* MONTHLY RENT CHECK (Every 4th Week) */
-<<if $calendar.week % 4 === 0>>
-	<<set _rent = setup.payRent()>>
+/* MONTHLY RENT & RUMOR CHECK (idempotent per week) */
+<<set _end = setup.endOfWeek()>>
+<<if _end.rent>>
+	<<set _rent = _end.rent>>
 	<div class="bill-box">
 		<strong>Monthly Rent Due: <<= setup.money(_rent.due)>></strong><br>
 		<<if _rent.status === "bank">>
@@ -93,10 +99,16 @@
 		<<elseif _rent.status === "cash">>
 			Bank was short! You deposited <<= setup.money(_rent.fromCash)>> from your Cash Stash to cover rent (risks bank/roommate questions, -5 OpSec).
 		<<else>>
-			<span class="danger">You cannot afford rent! Eviction warning & severe stress (-25 Mental Health).</span>
+			<<if _rent.consecutive>>
+				<span class="danger">Short on rent again.</span> Arrears are now <<= setup.money(_rent.arrears)>>. Your landlord stopped being polite (-_rent.mh Mental Health).
+			<<else>>
+				<span class="warn">You can't cover rent this month.</span> Your landlord gives you a warning and a deadline: <<= setup.money(_rent.arrears)>> in arrears (-_rent.mh Mental Health).
+			<</if>>
+			Pay it back from the Banking menu.
 		<</if>>
 	</div>
 <</if>>
+<<include "ClockStrip">>
 
 <<if $finances.bank < 0>>
 	<div class="bill-box"><span class="danger">Overdrawn:</span> your bank account is at <<= setup.money($finances.bank)>>. Deposit cash or earn digital income before rent.</div>
@@ -107,7 +119,7 @@
 /* CRITICAL STATE CHECKS (OpSec / Burnout / Graduation) */
 <<if $stats.opsec <= 0>>
 	<<goto "Crisis_Outed">>
-<<elseif $stats.mentalHealth <= 0>>
+<<elseif setup.clockFull("breaking")>>
 	<<goto "Crisis_Burnout">>
 <<elseif $calendar.week >= setup.TOTAL_WEEKS>>
 	<<button "Graduation Day →" "Epilogue_Generator">><</button>>
@@ -116,6 +128,19 @@
 		<<run setup.advanceWeek()>>
 	<</button>>
 <</if>>
+
+:: ClockStrip [nobr]
+<div class="clock-strip">
+<<for _ck range Object.keys(setup.CLOCKS)>><<capture _ck>>
+	<<set _def = setup.CLOCKS[_ck]>>
+	<<set _val = $clocks[_ck]>>
+	<div @class="'clock' + (_val >= _def.segments ? ' full' : _val >= _def.segments - 1 ? ' near' : '')" @title="_def.hint">
+		<span class="clock-label">_def.label</span>
+		<span class="clock-segs"><<for _i to 0; _i < _def.segments; _i++>><span @class="'seg' + (_i < _val ? ' on' : '')"></span><</for>></span>
+		<span class="clock-count">_val/_def.segments</span>
+	</div>
+<</capture>><</for>>
+</div>
 
 :: Flash [widget nobr]
 <<widget "flash">>

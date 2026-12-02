@@ -96,6 +96,7 @@ setup.tickBodyTimers = function (groomingBlocks, log) {
 			if (v.finances.lifestyleBaseline < 400 && random(1, 100) <= 25) {
 				setup.updateStat("opsec", -3);
 				log.push("Classmates noticed your expensive salon acrylics (-3 OpSec).");
+				setup.tickClock("rumor", 1, log, "salon nails in the lab");
 			}
 		}
 		if (b.nails.daysLeft === 0) {
@@ -195,8 +196,12 @@ setup.getBodyMultiplier = function (pathKey) {
 			break;
 	}
 
-	return Math.max(0.5, Math.round(mult * 100) / 100);
+	/* Ordinary tiredness can't crater pay; only real neglect (readiness < 20)
+	   drops below the floor */
+	const floor = v.stats.readiness < 20 ? setup.BODY_MULT_FLOOR.neglected : setup.BODY_MULT_FLOOR.normal;
+	return Math.max(floor, Math.round(mult * 100) / 100);
 };
+setup.BODY_MULT_FLOOR = { normal: 0.85, neglected: 0.6 };
 
 /* --- BODY CARE MENU: DATA-DRIVEN SERVICE CATALOG --- */
 /* Each service: section, label, cost, cashFirst, optional available(v), apply(v) → message.

@@ -126,7 +126,11 @@
 		<<if $finances.unreportedCash > 2000>>• <strong>Unreported cash:</strong> <span class="warn"><<= setup.money($finances.unreportedCash)>></span> <span class="subtext">(audit risk)</span><br><</if>>
 		• <strong>1099 YTD:</strong> <<= setup.money($finances.taxableIncomeYTD)>><br>
 		• <strong>FAFSA Aid:</strong> <<if $finances.fafsaAidActive>>Active<<else>><span class="warn">Lost</span><</if>>
+		<<if $finances.rentArrears > 0>><br>• <strong class="danger">Back rent:</strong> <span class="danger"><<= setup.money($finances.rentArrears)>></span><</if>>
 	</div>
+	<hr>
+	<strong>Danger Clocks</strong>
+	<<include "ClockStrip">>
 	<hr>
 	<div class="hud-list">
 		<strong>Active Hustle:</strong> <<= $player.activePath ? setup.pathData[$player.activePath].name : "None">><br>

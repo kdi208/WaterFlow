@@ -28,8 +28,46 @@ Plays 25 full seasons per strategy (strategies unlock their path directly, skipp
 ```bash
 node tools/balance-sim.cjs 15 dancing                                   # one strategy
 OVERRIDE='{"REST.mentalCap":20,"DANCE_TOLL.mental":0}' node tools/balance-sim.cjs 15   # try values without editing code
+OVERRIDE='{"$finances.rentMonthly":900}' node tools/balance-sim.cjs 15  # "$" keys target State.variables
 TRACE=1 node tools/balance-sim.cjs 1 "escort balanced"                  # week-by-week log
+MHLEDGER=1 node tools/balance-sim.cjs 10 sugar                          # where Mental Health went, by source line
+LEDGER=opsec node tools/balance-sim.cjs 10 Cam                          # same for any stat
+STUBBORN=0.02 node tools/balance-sim.cjs 30 "sub grind"                 # how often grinders ignore Breaking Point 2/3
 ```
+
+Gear for each strategy is assumed bought before the season; its price comes off the final net.
+
+### Target table (25+ runs, medians, $15k goal)
+
+| Strategy | Finish | Net | Lowest MH |
+|---|---|---|---|
+| Fine Art safe | 100% | $7–10k | 15–25 |
+| Subscription balanced | 95–100% | $10–13k | 12–20 |
+| Subscription grind | 85–90% | $15–19k | 5–12 |
+| Cam | 90–95% | $13–17k | 12–22 |
+| Dancing | 90–95% | $16–21k | 8–18 |
+| Sugar | 88–92% | $13–17k | 15–25 |
+| Escorting | 80–90% | $21–26k | 5–15 |
+
+Tax-dodgers and cash hoarders must finish worse than honest players.
+
+### Canon guardrails (tune around these, never through them)
+
+1. Rent stays $850/mo with real living costs (food, $300/mo lifestyle).
+2. Weight and measurements never raise pay; skipping meals never helps.
+3. Tier gating, poaching, Renata and 3-beat sessions stay intact.
+4. Mental Health and tax enforcement stay real: balanced runs don't coast near 100 MH, and dodging costs more than paying.
+
+## Danger clocks & burnout spirals
+
+Four segmented clocks live in the Ledger tab and the Sunday summary (`src/systems/ClocksAndSpirals.js`):
+
+- **Breaking Point (3)**: ticks each week that ends at 0 MH (weekend scenes can't save you), unwinds after a week ending above 25. Burnout at 3/3.
+- **Campus Rumor Mill (5)**: ticks on big OpSec weeks, salon nails in lab, and Tier 2+ work without wig + burner. Roommate confrontation at 5/5.
+- **IRS Delinquency (4)**: ticks on each unpaid notice. Levy and 50% garnishment from 3/4, federal lien (FAFSA revoked) at 4/4. Paying in full resets it.
+- **Landlord Patience (3)**: ticks on each missed rent (−8 MH the first time, −20 when it repeats). Eviction notice at 3/3.
+
+**Burnout spirals:** below 25 MH or above 75 touch fatigue, Maya overrides one block of the week's plan with self-sabotage (two below 15 MH / above 85 fatigue). The planner shows what she did.
 
 ## Intimate scene detail
 

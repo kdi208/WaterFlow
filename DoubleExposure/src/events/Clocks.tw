@@ -1,0 +1,31 @@
+:: Event_RumorConfrontation
+<h3>The Group Chat</h3>
+<p>Your roommate is sitting on the kitchen counter when you get home, phone face-down on her knee, which is how you know.</p>
+<p><em>"So. Somebody in Priya's lab sent a screenshot to the floor chat. It's blurry. It's probably not you."</em> A pause that lasts about a year. <em>"Is it you?"</em></p>
+<p>The rumor mill has been turning for weeks: the nails, the hoodie-and-sunglasses walks to the parking lot, the nights you came home at 4 a.m. smelling like someone else's cologne. Tonight, it caught up.</p>
+<ul class="choices">
+	<li><<link "Tell her the truth and ask for her help" "EventRouter">><<run setup.resolveRumor("confide")>><</link>> <span class="hint">[Rumor clock → 1, she knows, −8 Mental Health]</span></li>
+	<li><<link "Laugh it off. \"Me? On camera? Have you met me?\"" "EventRouter">><<run setup.resolveRumor("deny")>><</link>> <span class="hint">[Rumor clock → 3, −14 Mental Health, 40% chance of −20 OpSec]</span></li>
+</ul>
+
+:: Event_EvictionNotice
+<<set _bill = $finances.rentArrears + setup.EVICTION_FEE>>
+<h3>Pay or Quit</h3>
+<p>It's taped to your door at eye level, bright orange, so the whole hallway can read it: <strong>NOTICE TO PAY RENT OR QUIT.</strong> Three missed months. Your landlord's patience, which was never deep, has run out.</p>
+<p>Back rent plus legal fees: <strong><<= setup.money(_bill)>></strong>. You have <<= setup.money(setup.getTotalMoney())>> across bank and cash.</p>
+<ul class="choices">
+	<<if setup.getTotalMoney() >= _bill>>
+	<li><<link "Pay everything you owe today" "EventRouter">><<run setup.resolveEviction("pay")>><</link>> <span class="hint">[−<<= setup.money(_bill)>>, Landlord clock → 1]</span></li>
+	<<else>>
+	<li class="disabled">Pay everything you owe today <span class="hint">[You don't have <<= setup.money(_bill)>>]</span></li>
+	<</if>>
+	<li><<link "Stuff your life into trash bags and take the sublet on Craigslist" "EventRouter">><<run setup.resolveEviction("leave")>><</link>> <span class="hint">[Lose $500 deposit, +$100/mo rent, −18 Mental Health, −8 OpSec, −0.1 GPA]</span></li>
+</ul>
+
+:: Event_IRSLien
+<h3>Notice of Federal Tax Lien</h3>
+<p>The envelope is thick and the return address is in Kansas City, and it went to your parents' house first. Your dad forwarded it with no message, which is worse than any message.</p>
+<p>The IRS has filed a public lien. It shows up when the financial aid office runs its annual verification. By Friday, your FAFSA status reads <em>Under Review</em>, and by Monday it reads <em>Revoked</em>.</p>
+<ul class="choices">
+	<li><<link "Sign for the envelope" "EventRouter">><<run setup.resolveIRSLien()>><</link>> <span class="hint">[FAFSA revoked, −15 Mental Health, −10 OpSec]</span></li>
+</ul>

@@ -65,3 +65,14 @@ details.customize summary, details.comp-card summary { cursor: pointer; }
 .req { font-size: 0.82em; color: #f87171; margin-right: 8px; }
 .req.ok { color: #4ade80; }
 .path-card { padding: 6px 0; border-bottom: 1px solid #272730; }
+
+/* --- Danger clocks --- */
+.clock-strip { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.clock { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; font-size: 0.85em; cursor: help; }
+.clock-segs { display: inline-flex; gap: 3px; }
+.clock .seg { width: 16px; height: 10px; border-radius: 2px; background: #2a2a33; border: 1px solid #44444f; }
+.clock .seg.on { background: #d9a441; border-color: #d9a441; }
+.clock.near .seg.on { background: #e07a3f; border-color: #e07a3f; }
+.clock.full .seg.on { background: #e04848; border-color: #e04848; box-shadow: 0 0 6px #e04848aa; }
+.clock-count { color: #999; font-variant-numeric: tabular-nums; }
+.spiral-box ul { margin: 6px 0; }

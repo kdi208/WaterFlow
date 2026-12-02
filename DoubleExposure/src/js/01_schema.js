@@ -7,11 +7,20 @@
 /* --- SAVE VERSIONING --- */
 /* Bump this whenever the $variable schema changes, and add a migration
    step below so older saves upgrade instead of breaking. */
-setup.SAVE_VERSION = 1;
+setup.SAVE_VERSION = 2;
 Config.saves.version = setup.SAVE_VERSION;
 Save.onLoad.add(function (save) {
-	/* Example for later:
-	   if (save.version < 2) { save.state.history.forEach(m => { m.variables.x = ...; }); } */
+	if (save.version < 2) {   /* v2: danger clocks, rent arrears, burnout spirals */
+		save.state.history.forEach(m => {
+			const v = m.variables;
+			v.clocks = v.clocks || { rumor: 0, irs: 0, landlord: 0 };
+			v.clocks.breaking = v.clocks.breaking || 0;
+			v.finances.rentArrears = v.finances.rentArrears || 0;
+			v.history.opsecMark = v.stats.opsec;
+			v.history.endedWeek = 0;
+			if (v.draftPlan && !v.draftPlan.spiral) { v.draftPlan.spiral = []; }
+		});
+	}
 	save.version = setup.SAVE_VERSION;
 });
 

@@ -74,6 +74,10 @@ setup.storyletCatalog = [
 	  condition: (v, plan) => plan.work > 0 && !v.body.gear.burnerPhone && ["subscription", "glamour", "studioCam", "escorting"].includes(v.player.activePath) },
 	{ id: "crisis_surgery_rumors", passage: "Event_SurgeryCampusRumors", priority: 100, once: true,
 	  condition: v => v.body.mods.implants && v.body.mods.recoveryWeeks === 1 },
+	/* Danger clocks filling up */
+	{ id: "clock_rumor_full", passage: "Event_RumorConfrontation", priority: 110, once: false, condition: () => setup.clockFull("rumor") },
+	{ id: "clock_landlord_full", passage: "Event_EvictionNotice", priority: 110, once: false, condition: () => setup.clockFull("landlord") },
+	{ id: "clock_irs_full", passage: "Event_IRSLien", priority: 105, once: true, condition: () => setup.clockFull("irs") },
 	{ id: "crisis_opsec_warning", passage: "Event_OpSecCloseCall", priority: 95, once: false,
 	  condition: v => v.stats.opsec <= 30 },
 	{ id: "season_midterm_crunch", passage: "Event_MidtermVsMoney", priority: 60, once: false,
